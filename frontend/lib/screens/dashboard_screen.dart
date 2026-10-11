@@ -253,7 +253,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // ---------- B. 3 KPI sejajar ----------
+  // ---------- B. 4 KPI sejajar ----------
   Widget _buildKpiRow() {
     final today = DateTime.now();
 
@@ -261,6 +261,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final eggState = ref.watch(eggProductionProvider);
     final todayEggs = eggState.productions
         .where((p) => _isSameDay(p.date, today))
+        .fold<int>(0, (sum, p) => sum + p.totalEggs);
+
+    // Telur tercatat (total semua produksi yang pernah dicatat)
+    final totalRecordedEggs = eggState.productions
         .fold<int>(0, (sum, p) => sum + p.totalEggs);
 
     // Ayam (hari ini, atau data terbaru jika belum ada catatan hari ini)
@@ -308,11 +312,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             label: 'Diberi hari ini',
           ),
         ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _KpiCard(
+            icon: Icons.inventory,
+            color: Colors.blue,
+            value: totalRecordedEggs.toString(),
+            label: 'Telur tercatat',
+          ),
+        ),
       ],
     );
   }
-
-  // ---------- C. Hero CTA ----------
   Widget _buildHeroCta() {
     final today = DateTime.now();
     final eggState = ref.watch(eggProductionProvider);
