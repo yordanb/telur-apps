@@ -5,6 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_color_provider.dart';
 import '../services/api_service.dart';
+import '../services/printer_service.dart';
+import '../models/egg_sale.dart';
+import '../widgets/printer_picker.dart';
 import '../utils/notification_service.dart';
 import 'user_management_screen.dart';
 
@@ -218,6 +221,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: 16),
 
+          // ============ Printer Struk ============
+          _SectionLabel('Printer Struk'),
+          const _PrinterSection(),
+          const SizedBox(height: 16),
+
           // ============ Manajemen User (admin only) ============
           if (isAdmin) ...[
             _SectionLabel('Administrasi'),
@@ -379,5 +387,144 @@ class _ColorChoice extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Kelola printer thermal Bluetooth untuk struk penjualan.
+class _PrinterSection extends StatefulWidget {
+  const _PrinterSection();
+
+  @override
+  State<_PrinterSection> createState() => _PrinterSectionState();
+}
+
+class _PrinterSectionState extends State<_PrinterSection> {
+  String? _name;
+  String? _mac;
+  bool _connected = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final (name, mac) = await PrinterService.savedPrinter();
+    final connected =
+        mac != null && await PrinterService.isConnected;
+    if (mounted) {
+      setState(() {
+        _name = name;
+        _mac = mac;
+        _connected = connected;
+      });
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        await _refresh();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.print,
+                color: _connected ? Colors.green : Colors.grey,
+              ),
+              title: Text(_name ?? 'Belum ada printer'),
+              subtitle: Text(_mac == null
+                  ? 'Pairing dulu di Bluetooth HP'
+                  : '${_connected ? 'Terhubung' : 'Tersimpan, belum terhubung'} • $_mac'),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _run(() => pickPrinter(context)),
+                    icon: const Icon(Icons.bluetooth_searching, size: 18),
+                    label: Text(_mac == null ? 'Pilih' : 'Ganti'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _run(() => _testPrint(context)),
+                    icon: const Icon(Icons.receipt_long, size: 18),
+                    label: const Text('Tes Cetak'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: (_busy || _mac == null)
+                        ? null
+                        : () => _run(() async {
+                              await PrinterService.forgetPrinter();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                    .showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Printer dilupakan')),
+                                );
+                              }
+                            }),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Lupakan'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _testPrint(BuildContext context) async {
+    if (!await ensurePrinterReady(context)) return;
+    final sample = EggSale(
+      id: 0,
+      userId: 0,
+      date: DateTime.now(),
+      unit: 'butir',
+      quantity: 30,
+      pricePerUnit: 2000,
+      totalPrice: 60000,
+      notes: 'Contoh struk',
+      createdAt: DateTime.now(),
+    );
+    final result =
+        await PrinterService.printSale(sample, 'Kasir');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: result.ok ? Colors.green : Colors.red,
+        ),
+      );
+    }
   }
 }

@@ -11,6 +11,7 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Pemberian Pakan (Feeding)**: catat pakan yang diberikan + **stok sisa per jenis pakan** (dibatasi stok, tidak bisa over)
 - **Biaya**: pakan (otomatis tercatat saat beli, lengkap dengan kg & harga/kg), obat-obatan, operasional + subkategori kandang, lain-lain
 - **Penjualan Telur**: per butir / per kg, total dihitung server
+- **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode
 - **Transaksi Kas**: pemasukan lain (ayam afkir, modal) & pengeluaran lain
 - **Statistik**: grafik produksi, ayam, biaya, pendapatan

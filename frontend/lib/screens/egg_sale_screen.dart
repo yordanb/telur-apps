@@ -7,11 +7,31 @@ import '../services/sync_service.dart';
 import '../widgets/offline_chip.dart';
 import '../providers/auth_provider.dart';
 import '../models/egg_sale.dart';
+import '../services/printer_service.dart';
+import '../widgets/printer_picker.dart';
 
 class EggSaleScreen extends ConsumerWidget {
   const EggSaleScreen({super.key});
 
   static const saleColor = Colors.teal;
+
+  /// Cetak/reprint struk penjualan (boleh semua role — tidak mengubah data).
+  Future<void> _printSale(
+      BuildContext context, WidgetRef ref, EggSale sale) async {
+    if (!await ensurePrinterReady(context)) return;
+    final auth = ref.read(authProvider);
+    final cashier =
+        auth.user?.fullName ?? auth.user?.username ?? 'Kasir';
+    final result = await PrinterService.printSale(sale, cashier);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: result.ok ? Colors.green : Colors.red,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -203,6 +223,12 @@ class EggSaleScreen extends ConsumerWidget {
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
+                IconButton(
+                  icon: const Icon(Icons.print_outlined),
+                  tooltip: 'Cetak struk',
+                  color: Colors.teal,
+                  onPressed: () => _printSale(context, ref, sale),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -337,6 +363,11 @@ class EggSaleScreen extends ConsumerWidget {
                   SnackBar(
                     content: Text(message),
                     backgroundColor: color,
+                    action: SnackBarAction(
+                      label: 'CETAK',
+                      textColor: Colors.white,
+                      onPressed: () => _printSale(context, ref, sale),
+                    ),
                   ),
                 );
               } else {

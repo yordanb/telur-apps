@@ -264,8 +264,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         .fold<int>(0, (sum, p) => sum + p.totalEggs);
 
     // Telur tercatat (total semua produksi yang pernah dicatat)
-    final totalRecordedEggs = eggState.productions
-        .fold<int>(0, (sum, p) => sum + p.totalEggs);
+    final totalRecordedEggs =
+        eggState.productions.fold<int>(0, (sum, p) => sum + p.totalEggs);
 
     // Ayam (hari ini, atau data terbaru jika belum ada catatan hari ini)
     final chickenState = ref.watch(chickenManagementProvider);
@@ -324,6 +324,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ],
     );
   }
+
   Widget _buildHeroCta() {
     final today = DateTime.now();
     final eggState = ref.watch(eggProductionProvider);
