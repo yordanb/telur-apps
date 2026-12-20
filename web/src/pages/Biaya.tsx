@@ -140,6 +140,13 @@ export default function Biaya() {
         title="🧾 Biaya"
         action={writable && <Btn kind="primary" onClick={openCreate}>+ Catat biaya</Btn>}
       />
+      <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        Catat <b>semua uang keluar</b> di sini — termasuk <b>pembelian ayam</b> dan
+        <b> kandang/peralatan</b> (pilih kategori <b>operasional</b> lalu subkategori
+        “Pembelian ayam (DOC/pullet)” atau “Pembelian kandang &amp; peralatan”).
+        Modal yang disetor di menu Pemodalan hanya tercatat sebagai uang masuk,
+        jadi pengeluaran pembeliannya dicatat di Biaya agar saldo Keuangan akurat.
+      </p>
       <FilterBar>
         <Field label="Dari">
           <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={inputCls} />

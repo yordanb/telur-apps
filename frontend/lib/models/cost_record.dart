@@ -82,5 +82,7 @@ class CostRecord {
     'Perbaikan kandang',
     'Perawatan kandang',
     'Pembuatan kandang baru',
+    'Pembelian ayam (DOC/pullet)',
+    'Pembelian kandang & peralatan',
   ];
 }

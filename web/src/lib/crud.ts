@@ -9,6 +9,8 @@ export const OP_SUBCATEGORIES = [
   'Perbaikan kandang',
   'Perawatan kandang',
   'Pembuatan kandang baru',
+  'Pembelian ayam (DOC/pullet)',
+  'Pembelian kandang & peralatan',
 ];
 export const SALE_UNITS = ['butir', 'kg'];
 export const CASH_DIRECTIONS = ['masuk', 'keluar'];

@@ -235,3 +235,8 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   (create/update/delete, sinkron kas, validasi 400, investor 403, pegawai
   scoped, audit log) + `npm run build` + `flutter analyze` (tanpa error).
   **Deploy perlu backend + web + APK baru.**
+- Biaya (2026-12-20): subkategori operasional ditambah **Pembelian ayam
+  (DOC/pullet)** dan **Pembelian kandang & peralatan** (web + Android) supaya
+  belanja modal (pembelian ayam/kandang) tercatat sebagai pengeluaran di
+  Keuangan. Modal di menu Pemodalan hanya uang masuk. Hanya perubahan web +
+  Android (tanpa perubahan backend).

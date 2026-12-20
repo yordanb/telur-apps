@@ -65,7 +65,8 @@ const SECTIONS: Section[] = [
     roles: 'Tulis: admin + pegawai (milik sendiri). Investor baca semua.',
     points: [
       'Kategori pakan = pembelian: wajib jenis + kg + harga/kg; total OTOMATIS = kg × harga, sekaligus menambah stok.',
-      'Kategori operasional: wajib subkategori (Perbaikan/Perawatan/Pembuatan kandang).',
+      'Kategori operasional: wajib subkategori (Perbaikan/Perawatan/Pembuatan kandang, Pembelian ayam DOC/pullet, Pembelian kandang & peralatan).',
+      'Modal dari menu Pemodalan hanya uang MASUK. Pembelian ayam/kandang/peralatan dicatat di sini (kategori operasional) agar saldo Keuangan akurat — jangan hanya mengandalkan menu Pemodalan.',
       'Kategori obat/lainnya: deskripsi + jumlah rupiah.',
     ],
   },

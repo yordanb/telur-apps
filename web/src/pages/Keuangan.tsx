@@ -251,8 +251,10 @@ export default function Keuangan() {
               {recent.length === 0 && <li className="py-3 text-center text-gray-400">Tidak ada data.</li>}
             </ul>
             <p className="mt-3 text-xs text-gray-500">
-              Catatan: pengeluaran dihitung dari data Biaya (pembelian pakan termasuk).
-              Pemberian pakan mengatur stok dan tidak memengaruhi kas.
+              Catatan: pengeluaran = SEMUA Biaya (termasuk pembelian ayam & kandang di
+              kategori operasional) + kas keluar. Setoran modal hanya menambah kas masuk;
+              belanjanya dicatat di menu Biaya. Pemberian pakan mengatur stok dan tidak
+              memengaruhi kas.
             </p>
           </div>
         </>
