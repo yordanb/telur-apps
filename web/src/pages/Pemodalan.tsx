@@ -70,7 +70,14 @@ export default function Pemodalan() {
   const [saving, setSaving] = useState(false);
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [removeEvidence, setRemoveEvidence] = useState(false);
-  const [brokenImg, setBrokenImg] = useState<Record<number, boolean>>({});
+  // Pop-up bukti setor (tombol "Lihat bukti setor" di tiap kartu).
+  const [preview, setPreview] = useState<Capital | null>(null);
+  const [previewBroken, setPreviewBroken] = useState(false);
+
+  function openPreview(c: Capital) {
+    setPreviewBroken(false);
+    setPreview(c);
+  }
 
   function openCreate() {
     setEditing(null);
@@ -127,11 +134,6 @@ export default function Pemodalan() {
         try {
           if (evidenceFile) {
             await uploadPhoto(`/capital-injections/${savedId}/evidence`, evidenceFile, 'evidence');
-            setBrokenImg((prev) => {
-              const next = { ...prev };
-              delete next[savedId as number];
-              return next;
-            });
           } else if (editing && removeEvidence) {
             await deleteOne(`/capital-injections/${savedId}/evidence`);
           }
@@ -255,25 +257,18 @@ export default function Pemodalan() {
                 </p>
                 <p className="text-sm font-bold text-green-700">+{fmtRp(c.amount)}</p>
                 {c.notes && <p className="text-sm text-gray-600">{c.notes}</p>}
-                {c.evidence_path && !brokenImg[c.id] ? (
-                  <a href={fileUrl(c.evidence_path)!} target="_blank" rel="noreferrer" className="mt-2 block w-fit">
-                    <img
-                      src={fileUrl(c.evidence_path)!}
-                      alt={`Bukti transfer ${c.pemodal}`}
-                      className="h-24 rounded-lg border object-contain"
-                      loading="lazy"
-                      onError={() => setBrokenImg((prev) => ({ ...prev, [c.id]: true }))}
-                    />
-                    <span className="text-xs font-medium text-brand-700">Lihat bukti transfer</span>
-                  </a>
-                ) : c.evidence_path ? (
-                  <p className="mt-2 text-xs text-red-500">Bukti transfer tidak bisa dimuat</p>
-                ) : null}
               </div>
-              {writable && (
-                <div className="flex gap-2">
-                  <Btn onClick={() => openEdit(c)}>Ubah</Btn>
-                  <Btn kind="danger" onClick={() => void onDelete(c)}>Hapus</Btn>
+              {(writable || c.evidence_path) && (
+                <div className="flex flex-wrap gap-2">
+                  {c.evidence_path && (
+                    <Btn onClick={() => openPreview(c)}>🧾 Lihat bukti setor</Btn>
+                  )}
+                  {writable && (
+                    <>
+                      <Btn onClick={() => openEdit(c)}>Ubah</Btn>
+                      <Btn kind="danger" onClick={() => void onDelete(c)}>Hapus</Btn>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -356,6 +351,42 @@ export default function Pemodalan() {
             <Btn kind="primary" className="w-full" disabled={saving} onClick={() => void onSave()}>
               {saving ? 'Menyimpan…' : 'Simpan'}
             </Btn>
+          </div>
+        </Modal>
+      )}
+
+      {preview && preview.evidence_path && (
+        <Modal
+          title={`🧾 Bukti setoran — ${preview.pemodal}`}
+          onClose={() => { setPreview(null); setPreviewBroken(false); }}
+        >
+          <div className="space-y-3">
+            <p className="text-xs text-gray-600">
+              Disetor {fmtDate(preview.date)} · <b className="text-green-700">+{fmtRp(preview.amount)}</b>
+            </p>
+            {previewBroken ? (
+              <p className="rounded-lg bg-red-50 px-3 py-4 text-center text-sm text-red-600">
+                Gambar bukti tidak bisa dimuat. Coba buka di tab baru di bawah.
+              </p>
+            ) : (
+              <img
+                src={fileUrl(preview.evidence_path)!}
+                alt={`Bukti transfer ${preview.pemodal}`}
+                className="mx-auto max-h-[70vh] w-auto max-w-full rounded-lg border object-contain"
+                onError={() => setPreviewBroken(true)}
+              />
+            )}
+            <div className="flex items-center justify-between gap-2">
+              <a
+                href={fileUrl(preview.evidence_path)!}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-medium text-brand-700 underline"
+              >
+                Buka di tab baru
+              </a>
+              <Btn onClick={() => { setPreview(null); setPreviewBroken(false); }}>Tutup</Btn>
+            </div>
           </div>
         </Modal>
       )}

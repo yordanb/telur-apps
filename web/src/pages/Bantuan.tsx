@@ -97,6 +97,7 @@ const SECTIONS: Section[] = [
       'Setiap setoran OTOMATIS membuat kas masuk kategori "Setoran modal" → ikut saldo Keuangan, tidak perlu input dua kali.',
       'Ubah/hapus catatan di sini ikut mengubah/menghapus kas masuk yang tertaut (tidak dobel).',
       'Lampirkan gambar bukti transfer (JPG/PNG/WebP maks 5 MB) lewat form catat/ubah; bukti bisa diganti atau dihapus.',
+      'Di daftar setoran ada tombol "🧾 Lihat bukti setor" → membuka pop-up gambar bukti (tidak memenuhi tampilan; ada tautan buka di tab baru).',
       'Rekap per pemodal + total modal disetor mengikuti filter tanggal.',
     ],
   },

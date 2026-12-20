@@ -227,7 +227,9 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   `capital_injections` + CRUD `/api/capital-injections/` + `/summary`
   (rekap per pemodal); setiap setoran otomatis membuat kas masuk kategori
   `Setoran modal` (ubah/hapus ikut sinkron). Web: menu 🏦 Pemodalan
-  (daftar + rekap + total) + kartu Pemodalan di Keuangan + Bantuan.
+  (daftar + rekap + total) + kartu Pemodalan di Keuangan + Bantuan. Bukti
+  transfer: tombol "🧾 Lihat bukti setor" per baris membuka pop-up gambar
+  (thumbnail tidak lagi memenuhi kartu).
   Android: layar Pemodalan (offline queue), kartu di menu Data, ringkasan
   per pemodal + tombol di Keuangan. Diuji backend: smoke test sqlite
   (create/update/delete, sinkron kas, validasi 400, investor 403, pegawai
