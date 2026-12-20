@@ -87,7 +87,11 @@ class CostRecordNotifier extends Notifier<CostRecordState> {
         'updated_at': r.updatedAt?.toIso8601String(),
       };
 
-  Future<SaveResult> createRecord(CostRecord record) async {
+  /// Simpan biaya baru. Jika [evidenceFilePath] diisi, gambar bukti belanja
+  /// langsung diunggah setelah data tersimpan. Saat offline, data diantrekan
+  /// dan bukti diunggah belakangan lewat menu kartu.
+  Future<SaveResult> createRecord(CostRecord record,
+      {String? evidenceFilePath}) async {
     try {
       final response =
           await ApiService.post(_endpoint, record.toJson());
@@ -96,6 +100,10 @@ class CostRecordNotifier extends Notifier<CostRecordState> {
         state = state.copyWith(
           records: [newRecord, ...state.records],
         );
+        if (evidenceFilePath != null) {
+          final path = await uploadEvidence(newRecord.id, evidenceFilePath);
+          if (path == null) return SaveResult.syncedAttachmentFailed;
+        }
         return SaveResult.synced;
       }
       return SaveResult.failed;
@@ -118,9 +126,13 @@ class CostRecordNotifier extends Notifier<CostRecordState> {
     }
   }
 
-  Future<bool> updateRecord(int id, CostRecord record) async {
+  /// Ubah biaya. Jika [evidenceFilePath] diisi → ganti bukti belanja;
+  /// jika [removeEvidence] true → hapus bukti (tanpa mengganti).
+  Future<SaveResult> updateRecord(int id, CostRecord record,
+      {String? evidenceFilePath, bool removeEvidence = false}) async {
     if (SyncService.isTempId(id)) {
-      return _updateQueued(id, record);
+      final ok = await _updateQueued(id, record);
+      return ok ? SaveResult.synced : SaveResult.failed;
     }
     try {
       final response =
@@ -131,11 +143,18 @@ class CostRecordNotifier extends Notifier<CostRecordState> {
         final index = list.indexWhere((r) => r.id == id);
         if (index != -1) list[index] = updated;
         state = state.copyWith(records: list);
-        return true;
+        if (evidenceFilePath != null) {
+          final path = await uploadEvidence(id, evidenceFilePath);
+          if (path == null) return SaveResult.syncedAttachmentFailed;
+        } else if (removeEvidence) {
+          final ok = await deleteEvidence(id);
+          if (!ok) return SaveResult.syncedAttachmentFailed;
+        }
+        return SaveResult.synced;
       }
-      return false;
+      return SaveResult.failed;
     } catch (e) {
-      return false;
+      return SaveResult.failed;
     }
   }
 

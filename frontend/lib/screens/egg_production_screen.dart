@@ -319,7 +319,7 @@ class EggProductionScreen extends ConsumerWidget {
               if (dialogContext.mounted) {
                 Navigator.pop(dialogContext);
                 final (message, color) = switch (result) {
-                  SaveResult.synced => (
+                  SaveResult.synced || SaveResult.syncedAttachmentFailed => (
                       'Data berhasil ditambahkan',
                       Colors.green
                     ),

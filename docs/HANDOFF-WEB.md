@@ -247,7 +247,10 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   (kolom `cost_records.evidence_path`, migrasi otomatis di `main.py`). Web Biaya:
   input bukti di form catat/ubah + tombol "🧾 Lihat bukti belanja" (pop-up).
   Android: menu kartu "Unggah/ganti bukti", "Hapus bukti", tombol "Lihat bukti
-  belanja" (pop-up zoom). Diuji smoke test sqlite (upload/ganti/validasi/403/
+  belanja" (pop-up zoom); sejak 2026-12-20 form **Tambah/Edit Biaya** juga punya
+  pemilih foto bukti (kamera/galeri + pratinjau/ganti/hapus) dan langsung
+  mengunggah setelah data tersimpan (`SaveResult.syncedAttachmentFailed` bila
+  unggahan gagal; bukti tidak bisa diantrekan offline). Diuji smoke test sqlite (upload/ganti/validasi/403/
   hapus bukti/hapus biaya menghapus file) + `npm run build` + `flutter analyze`.
   **Deploy perlu backend + web + APK baru.**
 - Kejelasan akses pegawai (2026-12-20): kebijakan tetap (pegawai hanya melihat

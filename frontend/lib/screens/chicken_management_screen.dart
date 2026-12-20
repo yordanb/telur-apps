@@ -270,7 +270,7 @@ class ChickenManagementScreen extends ConsumerWidget {
               if (dc.mounted) {
                 Navigator.pop(dc);
                 final (message, color) = switch (result) {
-                  SaveResult.synced => (
+                  SaveResult.synced || SaveResult.syncedAttachmentFailed => (
                       'Data berhasil ditambahkan',
                       Colors.green
                     ),

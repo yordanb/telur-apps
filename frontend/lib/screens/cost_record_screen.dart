@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import '../widgets/responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -319,6 +320,138 @@ class CostRecordScreen extends ConsumerWidget {
     }
   }
 
+  /// Pilih gambar bukti belanja (kamera/galeri) — dipakai form tambah/ubah.
+  Future<XFile?> _pickReceiptFile(BuildContext context) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Ambil foto (kamera)'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Pilih dari galeri'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return null;
+    return ImagePicker().pickImage(source: source, maxWidth: 1280);
+  }
+
+  /// Bagian "bukti belanja" di form Tambah/Edit Biaya: pilih gambar,
+  /// pratinjau gambar baru/tersimpan, ganti, atau hapus bukti.
+  Widget _evidencePicker({
+    required String? pickedFile,
+    required String? existingPath,
+    required bool removeExisting,
+    required VoidCallback onPick,
+    required VoidCallback onClearPicked,
+    required VoidCallback onRemoveExisting,
+    required VoidCallback onUndoRemove,
+  }) {
+    final hasExisting = (existingPath ?? '').isNotEmpty;
+
+    if (pickedFile != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Bukti belanja — gambar baru',
+              style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.file(
+              File(pickedFile),
+              height: 120,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) =>
+                  const Text('Pratinjau gambar tidak tersedia'),
+            ),
+          ),
+          Row(
+            children: [
+              TextButton(
+                onPressed: onClearPicked,
+                child: const Text('Batal pilih'),
+              ),
+              TextButton(
+                onPressed: onPick,
+                child: const Text('Ganti gambar'),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        OutlinedButton.icon(
+          onPressed: onPick,
+          icon: const Icon(Icons.receipt_long, size: 18),
+          label: Text(hasExisting
+              ? 'Ganti bukti belanja'
+              : 'Pilih foto bukti belanja (opsional)'),
+        ),
+        if (hasExisting && !removeExisting) ...[
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.network(
+              ApiService.photoUrl(existingPath),
+              height: 100,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Text(
+                'Bukti tersimpan (gambar tidak bisa dimuat)',
+                style: TextStyle(fontSize: 12, color: Colors.red),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Bukti belanja tersimpan',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+              ),
+              TextButton(
+                onPressed: onRemoveExisting,
+                child: const Text('Hapus bukti',
+                    style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        ],
+        if (hasExisting && removeExisting)
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Bukti akan dihapus saat disimpan',
+                    style: TextStyle(fontSize: 12, color: Colors.red)),
+              ),
+              TextButton(
+                onPressed: onUndoRemove,
+                child: const Text('Urungkan'),
+              ),
+            ],
+          ),
+        if (!hasExisting && pickedFile == null)
+          const Text(
+            'Opsional: lampirkan foto nota/struk/barang yang dibeli.',
+            style: TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+      ],
+    );
+  }
+
   Future<void> _deleteEvidence(
       BuildContext context, WidgetRef ref, CostRecord record) async {
     final ok = await showDialog<bool>(
@@ -460,6 +593,7 @@ class CostRecordScreen extends ConsumerWidget {
     final qtyController = TextEditingController();
     final priceController = TextEditingController();
     final notesController = TextEditingController();
+    String? pickedEvidence;
 
     showDialog(
       context: context,
@@ -586,6 +720,21 @@ class CostRecordScreen extends ConsumerWidget {
                   decoration: const InputDecoration(labelText: 'Catatan'),
                   maxLines: 2,
                 ),
+                const SizedBox(height: 8),
+                _evidencePicker(
+                  pickedFile: pickedEvidence,
+                  existingPath: null,
+                  removeExisting: false,
+                  onPick: () async {
+                    final file = await _pickReceiptFile(dialogContext);
+                    if (file != null) {
+                      setDialogState(() => pickedEvidence = file.path);
+                    }
+                  },
+                  onClearPicked: () => setDialogState(() => pickedEvidence = null),
+                  onRemoveExisting: () {},
+                  onUndoRemove: () {},
+                ),
               ],
             ),
           ),
@@ -624,17 +773,29 @@ class CostRecordScreen extends ConsumerWidget {
                   createdAt: DateTime.now(),
                 );
 
-                final result = await ref.read(costRecordProvider.notifier).createRecord(record);
+                final result = await ref
+                    .read(costRecordProvider.notifier)
+                    .createRecord(record, evidenceFilePath: pickedEvidence);
 
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                   final (message, color) = switch (result) {
                     SaveResult.synced => (
-                        'Data berhasil ditambahkan',
+                        pickedEvidence != null
+                            ? 'Data + bukti belanja berhasil disimpan'
+                            : 'Data berhasil ditambahkan',
                         Colors.green
                       ),
+                    SaveResult.syncedAttachmentFailed => (
+                        'Data tersimpan, tetapi bukti belanja gagal diunggah. '
+                            'Unggah ulang lewat menu kartu → Unggah/ganti bukti.',
+                        Colors.orange
+                      ),
                     SaveResult.queued => (
-                        'Disimpan offline — otomatis dikirim saat online',
+                        pickedEvidence != null
+                            ? 'Disimpan offline — bukti belanja bisa diunggah '
+                                'setelah data tersinkron'
+                            : 'Disimpan offline — otomatis dikirim saat online',
                         Colors.orange
                       ),
                     SaveResult.failed => (
@@ -670,6 +831,8 @@ class CostRecordScreen extends ConsumerWidget {
     final priceController =
         TextEditingController(text: record.pricePerKg?.toString() ?? '');
     final notesController = TextEditingController(text: record.notes ?? '');
+    String? pickedEvidence;
+    bool removeEvidence = false;
 
     showDialog(
       context: context,
@@ -796,6 +959,26 @@ class CostRecordScreen extends ConsumerWidget {
                   decoration: const InputDecoration(labelText: 'Catatan'),
                   maxLines: 2,
                 ),
+                const SizedBox(height: 8),
+                _evidencePicker(
+                  pickedFile: pickedEvidence,
+                  existingPath: record.evidencePath,
+                  removeExisting: removeEvidence,
+                  onPick: () async {
+                    final file = await _pickReceiptFile(dialogContext);
+                    if (file != null) {
+                      setDialogState(() {
+                        pickedEvidence = file.path;
+                        removeEvidence = false;
+                      });
+                    }
+                  },
+                  onClearPicked: () => setDialogState(() => pickedEvidence = null),
+                  onRemoveExisting: () =>
+                      setDialogState(() => removeEvidence = true),
+                  onUndoRemove: () =>
+                      setDialogState(() => removeEvidence = false),
+                ),
               ],
             ),
           ),
@@ -834,14 +1017,38 @@ class CostRecordScreen extends ConsumerWidget {
                   createdAt: record.createdAt,
                 );
 
-                final success = await ref.read(costRecordProvider.notifier).updateRecord(record.id, updatedRecord);
+                final result = await ref
+                    .read(costRecordProvider.notifier)
+                    .updateRecord(record.id, updatedRecord,
+                        evidenceFilePath: pickedEvidence,
+                        removeEvidence: removeEvidence &&
+                            pickedEvidence == null &&
+                            (record.evidencePath ?? '').isNotEmpty);
 
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
+                  final (message, color) = switch (result) {
+                    SaveResult.synced => (
+                        pickedEvidence != null
+                            ? 'Data + bukti belanja berhasil diperbarui'
+                            : 'Data berhasil diupdate',
+                        Colors.green
+                      ),
+                    SaveResult.syncedAttachmentFailed => (
+                        'Data tersimpan, tetapi bukti belanja gagal diproses. '
+                            'Coba lagi lewat menu kartu → Unggah/ganti bukti.',
+                        Colors.orange
+                      ),
+                    SaveResult.queued => (
+                        'Data diperbarui di antrean offline',
+                        Colors.orange
+                      ),
+                    SaveResult.failed => ('Gagal mengupdate data', Colors.red),
+                  };
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(success ? 'Data berhasil diupdate' : 'Gagal mengupdate data'),
-                      backgroundColor: success ? Colors.green : Colors.red,
+                      content: Text(message),
+                      backgroundColor: color,
                     ),
                   );
                 }

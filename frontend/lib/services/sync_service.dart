@@ -4,7 +4,13 @@ import 'local_storage_service.dart';
 
 /// Hasil operasi simpan: langsung ke server, ditahan di antrean offline,
 /// atau gagal total.
-enum SaveResult { synced, queued, failed }
+enum SaveResult {
+  synced,
+  /// Data tersimpan di server, tetapi lampiran (mis. bukti belanja) gagal diunggah.
+  syncedAttachmentFailed,
+  queued,
+  failed,
+}
 
 /// Ringkasan satu putaran sinkronisasi.
 class SyncReport {
