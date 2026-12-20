@@ -182,6 +182,8 @@ class CapitalInjection(Base):
     pemodal = Column(String(100), nullable=False)  # siapa pemodal
     amount = Column(Float, nullable=False)  # jumlah modal disetor
     notes = Column(Text, nullable=True)
+    # Bukti transfer (gambar): relatif terhadap /uploads, mis. "uploads/x.jpg".
+    evidence_path = Column(String(255), nullable=True)
     # Kas masuk otomatis yang terhubung (nullable: entri lama / kas dihapus).
     cash_transaction_id = Column(
         Integer,

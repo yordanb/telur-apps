@@ -71,7 +71,7 @@ sehingga data hari-H tidak muncul).
 | `/cost-records/` | Biaya | Kategori: pakan/obat/operasional/lainnya. Jika `pakan`: wajib `feed_type`, `quantity_kg`, `price_per_kg`; `amount` = qty×harga. Jika operasional: `subcategory` (Perbaikan/Perawatan/Pembuatan kandang) |
 | `/egg-sales/` | Penjualan | `unit` butir/kg; `total_price` **dihitung server** |
 | `/cash-transactions/` | Kas manual | `direction` masuk/keluar; `amount` > 0 (server menolak ≤0) |
-| `/capital-injections/` | Pemodalan (2026-12-20) | Catatan modal: `pemodal` (wajib, di-trim), `amount` > 0, `date` = kapan disetor, `notes`. **Setiap setoran otomatis membuat** kas masuk `cash_transactions` (kategori `Setoran modal`, deskripsi `Setoran modal dari <pemodal>`, `user_id` = pencatat, tanggal & nominal sama) dan menautkan `cash_transaction_id`. Ubah → kas tertaut ikut diubah; hapus → kas tertaut ikut dihapus. Jika kas dihapus dari `/cash-transactions/`, tautan dilepas (`null`) dan catatan modal tetap ada. `GET /summary?start_date&end_date` → `{total, count, by_pemodal:[{pemodal,total,count}]}` (tanpa paginasi). Hak: lihat = `can_view_all_data` (admin/investor semua, pegawai miliknya); tulis = `require_editor` |
+| `/capital-injections/` | Pemodalan (2026-12-20) | Catatan modal: `pemodal` (wajib, di-trim), `amount` > 0, `date` = kapan disetor, `notes`, `evidence_path` (bukti transfer). **Setiap setoran otomatis membuat** kas masuk `cash_transactions` (kategori `Setoran modal`, deskripsi `Setoran modal dari <pemodal>`, `user_id` = pencatat, tanggal & nominal sama) dan menautkan `cash_transaction_id`. Ubah → kas tertaut ikut diubah; hapus → kas tertaut + file bukti ikut dihapus. Jika kas dihapus dari `/cash-transactions/`, tautan dilepas (`null`) dan catatan modal tetap ada. `GET /summary?start_date&end_date` → `{total, count, by_pemodal:[{pemodal,total,count}]}` (tanpa paginasi). Bukti: `POST /{id}/evidence` multipart field **`evidence`** (jpg/png/webp ≤5MB, `evidence_path = uploads/<file>`), `DELETE /{id}/evidence` menghapus bukti saja. Hak: lihat = `can_view_all_data` (admin/investor semua, pegawai miliknya); tulis = `require_editor` |
 | `/statistics/daily` | Statistik harian | Berbasis tanggal produksi; ada `feed_cost` (dari Biaya-pakan), `other_cost`, `sales_revenue` |
 | `/statistics/monthly` | Statistik bulanan | +`total_sales_revenue`, `total_other_income`, `total_other_expense` |
 | `/users/` | Manajemen user | Admin only. Role: admin/pegawai/investor |
@@ -89,8 +89,9 @@ PostgreSQL 15. Tabel: `users`, `egg_productions`, `egg_production_details`,
 `chickens`, `chicken_managements`, `feed_records` (pensiun/kosong),
 `feedings`, `cost_records`, `egg_sales`, `cash_transactions`,
 `capital_injections` (pemodalan: `pemodal`, `amount`, `date`, `notes`,
-`cash_transaction_id` → FK `cash_transactions.id` ON DELETE SET NULL; dibuat
-via `create_all`, tanpa migrasi DDL),
+`evidence_path` (bukti transfer, migrasi `ADD COLUMN IF NOT EXISTS` di
+`main.py`), `cash_transaction_id` → FK `cash_transactions.id` ON DELETE SET NULL;
+dibuat via `create_all`, tanpa migrasi DDL),
 `activity_logs` (audit: user, aksi, detail, IP, waktu; dibuat via
 `create_all`, tanpa migrasi DDL).
 Kolom tambah manual (pola `ADD COLUMN IF NOT EXISTS` di `main.py`):

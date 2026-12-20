@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import {
-  canWrite, checkRequired, createOne, deleteOne, fromLocalInput, getOne,
-  nowLocalInput, toLocalInput, updateOne,
+  canWrite, checkRequired, createOne, deleteOne, fileUrl, fromLocalInput, getOne,
+  nowLocalInput, toLocalInput, updateOne, uploadPhoto,
 } from '../lib/crud';
 import { fmtDate, fmtRp } from '../lib/api';
 import { useList } from '../hooks/useList';
@@ -15,6 +15,7 @@ interface Capital {
   amount: number;
   notes?: string | null;
   cash_transaction_id?: number | null;
+  evidence_path?: string | null;
 }
 
 interface PemodalTotal {
@@ -67,11 +68,16 @@ export default function Pemodalan() {
   const [form, setForm] = useState(emptyForm());
   const [formErr, setFormErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const [removeEvidence, setRemoveEvidence] = useState(false);
+  const [brokenImg, setBrokenImg] = useState<Record<number, boolean>>({});
 
   function openCreate() {
     setEditing(null);
     setForm(emptyForm());
     setFormErr(null);
+    setEvidenceFile(null);
+    setRemoveEvidence(false);
     setShowForm(true);
   }
 
@@ -82,6 +88,8 @@ export default function Pemodalan() {
       amount: String(c.amount), notes: c.notes ?? '',
     });
     setFormErr(null);
+    setEvidenceFile(null);
+    setRemoveEvidence(false);
     setShowForm(true);
   }
 
@@ -106,8 +114,44 @@ export default function Pemodalan() {
         amount: Number(form.amount) || 0,
         notes: form.notes || null,
       };
-      if (editing) await updateOne(`/capital-injections/${editing.id}`, body);
-      else await createOne('/capital-injections/', body);
+      let savedId = editing?.id;
+      if (editing) {
+        await updateOne(`/capital-injections/${editing.id}`, body);
+      } else {
+        const created = await createOne<Capital>('/capital-injections/', body);
+        savedId = created.id;
+      }
+
+      // Bukti transfer diproses setelah data tersimpan (butuh id catatan).
+      if (savedId) {
+        try {
+          if (evidenceFile) {
+            await uploadPhoto(`/capital-injections/${savedId}/evidence`, evidenceFile, 'evidence');
+            setBrokenImg((prev) => {
+              const next = { ...prev };
+              delete next[savedId as number];
+              return next;
+            });
+          } else if (editing && removeEvidence) {
+            await deleteOne(`/capital-injections/${savedId}/evidence`);
+          }
+        } catch (e) {
+          // Data sudah tersimpan: jangan ulangi create (bisa dobel).
+          if (!editing) {
+            const createdRow = await getOne<Capital>(`/capital-injections/${savedId}`)
+              .catch(() => null);
+            if (createdRow) setEditing(createdRow);
+          }
+          await refreshAll();
+          setFormErr(
+            `Data tersimpan, tetapi bukti gagal diproses: ${
+              e instanceof Error ? e.message : 'gagal mengunggah'
+            }`,
+          );
+          return;
+        }
+      }
+
       setShowForm(false);
       await refreshAll();
     } catch (e) {
@@ -141,6 +185,7 @@ export default function Pemodalan() {
         Catat <b>siapa pemodal</b>, <b>jumlah modal disetor</b>, dan <b>kapan disetor</b>.
         Setiap setoran otomatis masuk Kas sebagai pemasukan <b>“Setoran modal”</b>,
         jadi saldo Keuangan langsung ikut — ubah/hapus di sini ikut menyesuaikan kas.
+        Lampirkan juga <b>gambar bukti transfer</b> (JPG/PNG/WebP, maks 5 MB) saat mencatat atau mengubah.
       </div>
 
       <FilterBar>
@@ -210,6 +255,20 @@ export default function Pemodalan() {
                 </p>
                 <p className="text-sm font-bold text-green-700">+{fmtRp(c.amount)}</p>
                 {c.notes && <p className="text-sm text-gray-600">{c.notes}</p>}
+                {c.evidence_path && !brokenImg[c.id] ? (
+                  <a href={fileUrl(c.evidence_path)!} target="_blank" rel="noreferrer" className="mt-2 block w-fit">
+                    <img
+                      src={fileUrl(c.evidence_path)!}
+                      alt={`Bukti transfer ${c.pemodal}`}
+                      className="h-24 rounded-lg border object-contain"
+                      loading="lazy"
+                      onError={() => setBrokenImg((prev) => ({ ...prev, [c.id]: true }))}
+                    />
+                    <span className="text-xs font-medium text-brand-700">Lihat bukti transfer</span>
+                  </a>
+                ) : c.evidence_path ? (
+                  <p className="mt-2 text-xs text-red-500">Bukti transfer tidak bisa dimuat</p>
+                ) : null}
               </div>
               {writable && (
                 <div className="flex gap-2">
@@ -243,6 +302,54 @@ export default function Pemodalan() {
               <input value={form.notes} placeholder="cth: setoran awal, transfer BCA"
                 onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputCls} />
             </Field>
+            <Field label="Bukti transfer — gambar, opsional (JPG/PNG/WebP, maks 5 MB)">
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  e.target.value = '';
+                  setEvidenceFile(f);
+                  if (f) setRemoveEvidence(false);
+                }}
+                className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-brand-700"
+              />
+            </Field>
+            {evidenceFile ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
+                <span className="truncate">
+                  {evidenceFile.name} · {(evidenceFile.size / 1024 / 1024).toFixed(2)} MB
+                </span>
+                <button type="button" className="font-semibold text-red-600" onClick={() => setEvidenceFile(null)}>
+                  Batal
+                </button>
+              </div>
+            ) : editing?.evidence_path && !removeEvidence ? (
+              <div className="space-y-2">
+                <img
+                  src={fileUrl(editing.evidence_path)!}
+                  alt="Bukti transfer"
+                  className="max-h-44 rounded-lg border object-contain"
+                />
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">Bukti transfer tersimpan</span>
+                  <button type="button" className="font-semibold text-red-600" onClick={() => setRemoveEvidence(true)}>
+                    Hapus bukti
+                  </button>
+                </div>
+              </div>
+            ) : editing?.evidence_path && removeEvidence ? (
+              <div className="flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                <span>Bukti akan dihapus saat disimpan</span>
+                <button type="button" className="font-semibold" onClick={() => setRemoveEvidence(false)}>
+                  Urungkan
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500">
+                Belum ada bukti transfer. Pilih gambar bukti transfer (foto/screenshot struk bank).
+              </p>
+            )}
             <p className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs text-gray-600">
               Otomatis membuat Kas masuk kategori “Setoran modal” sebesar jumlah di atas.
             </p>

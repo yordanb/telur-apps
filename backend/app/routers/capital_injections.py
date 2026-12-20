@@ -1,8 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date, timedelta
+import os
+import uuid
 from app.database import get_db
 from app.auth import get_current_active_user, require_editor, can_view_all_data
 from app.models import User, CashTransaction, CashDirection, CapitalInjection
@@ -21,9 +23,35 @@ router = APIRouter(prefix="/api/capital-injections", tags=["Capital Injections"]
 # incomeCategories di Android (cash_transaction_screen.dart).
 MODAL_CASH_CATEGORY = "Setoran modal"
 
+UPLOAD_DIR = os.environ.get("UPLOAD_DIR", "/app/uploads")
+ALLOWED_EVIDENCE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
+
 
 def _cash_description(pemodal: str) -> str:
     return f"Setoran modal dari {pemodal}"
+
+
+def _delete_evidence_file(evidence_path: Optional[str]) -> None:
+    """Hapus file bukti dari disk (best-effort; data DB tidak digagalkan)."""
+    if not evidence_path:
+        return
+    try:
+        full = os.path.join(UPLOAD_DIR, os.path.basename(evidence_path))
+        if os.path.isfile(full):
+            os.remove(full)
+    except OSError:
+        pass
+
+
+def _get_owned(db: Session, ci_id: int, current_user: User) -> CapitalInjection:
+    """Ambil catatan + tegakkan hak akses (pegawai hanya miliknya)."""
+    ci = db.query(CapitalInjection).filter(CapitalInjection.id == ci_id).first()
+    if not ci:
+        raise HTTPException(status_code=404, detail="Catatan pemodalan tidak ditemukan")
+    if not can_view_all_data(current_user) and ci.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to access this record")
+    return ci
 
 
 def _validate(pemodal: str, amount: float) -> str:
@@ -230,6 +258,67 @@ def delete_capital_injection(
         )
         if cash:
             db.delete(cash)
+    evidence_path = ci.evidence_path
     db.delete(ci)
     db.commit()
+    _delete_evidence_file(evidence_path)
     return {"message": "Catatan pemodalan dihapus"}
+
+
+@router.post("/{ci_id}/evidence", response_model=CapitalInjectionResponse)
+async def upload_capital_evidence(
+    ci_id: int,
+    evidence: UploadFile = File(...),
+    current_user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    """Unggah gambar bukti transfer (JPG/PNG/WebP, ≤5MB) untuk catatan modal."""
+    ci = _get_owned(db, ci_id, current_user)
+
+    ext = os.path.splitext(evidence.filename or "")[1].lower()
+    if ext not in ALLOWED_EVIDENCE_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format bukti harus JPG, PNG, atau WebP",
+        )
+
+    content = await evidence.read()
+    if len(content) > MAX_EVIDENCE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ukuran bukti maksimal 5 MB",
+        )
+    if len(content) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File bukti kosong",
+        )
+
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    filename = f"evidence_{ci_id}_{uuid.uuid4().hex}{ext}"
+    filepath = os.path.join(UPLOAD_DIR, filename)
+    with open(filepath, "wb") as f:
+        f.write(content)
+
+    old_path = ci.evidence_path
+    ci.evidence_path = f"uploads/{filename}"
+    db.commit()
+    db.refresh(ci)
+    _delete_evidence_file(old_path)
+    return ci
+
+
+@router.delete("/{ci_id}/evidence", response_model=CapitalInjectionResponse)
+def delete_capital_evidence(
+    ci_id: int,
+    current_user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    """Hapus gambar bukti transfer dari catatan modal (data tetap ada)."""
+    ci = _get_owned(db, ci_id, current_user)
+    old_path = ci.evidence_path
+    ci.evidence_path = None
+    db.commit()
+    db.refresh(ci)
+    _delete_evidence_file(old_path)
+    return ci

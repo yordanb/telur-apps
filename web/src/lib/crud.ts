@@ -103,10 +103,11 @@ export async function deleteOne(path: string): Promise<void> {
   await parseBody<unknown>(res);
 }
 
-/** Upload foto ayam: POST multipart field `photo` (≤5MB, jpg/png/webp). */
-export async function uploadPhoto<T>(path: string, file: File): Promise<T> {
+/** Upload file gambar (multipart). Field default `photo` (foto ayam);
+ *  endpoint lain bisa memakai nama field sendiri (mis. `evidence`). */
+export async function uploadPhoto<T>(path: string, file: File, field = 'photo'): Promise<T> {
   const form = new FormData();
-  form.append('photo', file);
+  form.append(field, file);
   const res = await fetch(`${API_URL}${path}`, {
     method: 'POST',
     headers: authHeader(),

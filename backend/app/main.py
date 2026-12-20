@@ -144,6 +144,23 @@ def _migrate_feed_purchases_to_costs():
 
 _migrate_feed_purchases_to_costs()
 
+
+def _ensure_capital_evidence_column():
+    """Kolom capital_injections.evidence_path (bukti transfer gambar)."""
+    try:
+        with engine.connect() as conn:
+            conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+            conn.execute(text(
+                "ALTER TABLE capital_injections "
+                "ADD COLUMN IF NOT EXISTS evidence_path VARCHAR(255)"
+            ))
+    except Exception:
+        # Tabel belum ada — akan dibuat lengkap oleh create_all
+        pass
+
+
+_ensure_capital_evidence_column()
+
 # Create database tables
 Base.metadata.create_all(bind=engine)
 

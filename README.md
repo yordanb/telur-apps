@@ -14,8 +14,8 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode
 - **Transaksi Kas**: pemasukan lain (ayam afkir, modal) & pengeluaran lain
-- **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor
-  (setiap setoran otomatis tercatat sebagai kas masuk "Setoran modal", ubah/hapus ikut sinkron; rekap per pemodal)
+- **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor,
+  **bukti transfer (gambar)** (setiap setoran otomatis tercatat sebagai kas masuk "Setoran modal", ubah/hapus ikut sinkron; rekap per pemodal)
 - **Statistik**: grafik produksi, ayam, biaya, pendapatan
 - **3 Role**: admin (semua + kelola user), pegawai (input & lihat milik sendiri), investor (lihat semua, read-only)
 - **Mode Offline (Android)**: catat tanpa internet → antrean lokal → terkirim otomatis saat online
@@ -141,6 +141,7 @@ bersama); hapus ayam hanya pemilik/admin.
 | CRUD | `/api/egg-sales/` | Penjualan; `total_price` dihitung server |
 | CRUD | `/api/cash-transactions/` | Kas masuk/keluar manual |
 | CRUD | `/api/capital-injections/` | Pemodalan: `pemodal`, `amount`, `date`, `notes`; otomatis buat kas masuk "Setoran modal" |
+| POST/DELETE | `/api/capital-injections/{id}/evidence` | Upload/hapus gambar bukti transfer (field `evidence`, ≤5MB, jpg/png/webp; disajikan di `/uploads/`) |
 | GET | `/api/capital-injections/summary` | Total modal disetor + rekap per pemodal (filter `start_date`/`end_date`) |
 | GET | `/api/statistics/daily`, `/monthly` | Agregat produksi, biaya, pendapatan, kas |
 | CRUD | `/api/users/` | Admin only |

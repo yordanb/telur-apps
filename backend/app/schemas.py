@@ -321,6 +321,7 @@ class CapitalInjectionResponse(CapitalInjectionBase):
     id: int
     user_id: int
     cash_transaction_id: Optional[int] = None
+    evidence_path: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 
