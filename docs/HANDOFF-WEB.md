@@ -70,7 +70,7 @@ sehingga data hari-H tidak muncul).
 | `/feedings/` | Pemberian pakan | Validasi **stok**: `quantity ≤ sisa` (400 jika over). `GET /feedings/stock` → `{jenis: sisa_kg}` **global**, boleh semua role login |
 | `/cost-records/` | Biaya | Kategori: pakan/obat/operasional/lainnya. Jika `pakan`: wajib `feed_type`, `quantity_kg`, `price_per_kg`; `amount` = qty×harga. Jika operasional: `subcategory` (Perbaikan/Perawatan/Pembuatan kandang, Pembelian ayam (DOC/pullet), Pembelian kandang & peralatan). Bukti belanja (2026-12-20): `evidence_path`; `POST /{id}/evidence` multipart field **`evidence`** (jpg/png/webp ≤5MB, `evidence_path = uploads/cost_<id>_<uuid>.<ext>`), `DELETE /{id}/evidence` hapus bukti saja (ganti bukti/hapus biaya ikut menghapus file lama). Hak: lihat sesuai `can_view_all_data`, tulis/unggah = `require_editor` |
 | `/egg-sales/` | Penjualan | `unit` butir/kg; `total_price` **dihitung server** |
-| `/cash-transactions/` | Kas manual | `direction` masuk/keluar; `amount` > 0 (server menolak ≤0) |
+| `/cash-transactions/` | Kas manual | `direction` masuk/keluar; `amount` > 0 (server menolak ≤0). Hak lihat: `can_view_all_data` (admin+investor semua, pegawai miliknya). **Ringkasan perusahaan (semua role login, read-only, tanpa rincian)**: `GET /cash-transactions/company-summary` → `{balance, income, expense, income_egg, income_cash, expense_cost, expense_cash}` (seluruh data; aturan sama dengan Keuangan; dideklarasikan SEBELUM `/{tx_id}`) |
 | `/capital-injections/` | Pemodalan (2026-12-20) | Catatan modal: `pemodal` (wajib, di-trim), `amount` > 0, `date` = kapan disetor, `notes`, `evidence_path` (bukti transfer). **Setiap setoran otomatis membuat** kas masuk `cash_transactions` (kategori `Setoran modal`, deskripsi `Setoran modal dari <pemodal>`, `user_id` = pencatat, tanggal & nominal sama) dan menautkan `cash_transaction_id`. Ubah → kas tertaut ikut diubah; hapus → kas tertaut + file bukti ikut dihapus. Jika kas dihapus dari `/cash-transactions/`, tautan dilepas (`null`) dan catatan modal tetap ada. `GET /summary?start_date&end_date` → `{total, count, by_pemodal:[{pemodal,total,count}]}` (tanpa paginasi). Bukti: `POST /{id}/evidence` multipart field **`evidence`** (jpg/png/webp ≤5MB, `evidence_path = uploads/<file>`), `DELETE /{id}/evidence` menghapus bukti saja. Hak: lihat = `can_view_all_data` (admin/investor semua, pegawai miliknya); tulis = `require_editor` |
 | `/statistics/daily` | Statistik harian | Berbasis tanggal produksi; ada `feed_cost` (dari Biaya-pakan), `other_cost`, `sales_revenue` |
 | `/statistics/monthly` | Statistik bulanan | +`total_sales_revenue`, `total_other_income`, `total_other_expense` |
@@ -250,3 +250,12 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   belanja" (pop-up zoom). Diuji smoke test sqlite (upload/ganti/validasi/403/
   hapus bukti/hapus biaya menghapus file) + `npm run build` + `flutter analyze`.
   **Deploy perlu backend + web + APK baru.**
+- Kejelasan akses pegawai (2026-12-20): kebijakan tetap (pegawai hanya melihat
+  Kas/Keuangan miliknya). Ditambah (A) banner "Menampilkan catatan milik Anda
+  saja…" di web Kas & Keuangan dan Android Transaksi Kas & Keuangan untuk role
+  pegawai; (B) endpoint read-only `GET /api/cash-transactions/company-summary`
+  + kartu "Saldo kas perusahaan" (total masuk/keluar, tanpa rincian) di
+  Keuangan web & Android khusus pegawai. Diuji smoke test sqlite (pegawai list
+  kosong tapi ringkasan benar, semua role 200, tanpa token 401, route `/{tx_id}`
+  tidak tertimpa) + `npm run build` + `flutter analyze`. **Deploy backend + web
+  + APK baru.**

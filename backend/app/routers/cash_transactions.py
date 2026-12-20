@@ -1,10 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date, timedelta
 from app.database import get_db
 from app.auth import get_current_active_user, require_editor, can_view_all_data
-from app.models import User, CashTransaction, CapitalInjection
+from app.models import (
+    User, CashTransaction, CashDirection, CapitalInjection, CostRecord, EggSale,
+)
 from app.schemas import (
     CashTransactionCreate,
     CashTransactionUpdate,
@@ -56,6 +59,49 @@ def get_cash_transactions(
         query = query.filter(CashTransaction.direction == direction)
 
     return query.order_by(CashTransaction.date.desc()).offset(skip).limit(limit).all()
+
+
+@router.get("/company-summary")
+def get_company_cash_summary(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Ringkasan saldo kas perusahaan (seluruh data, semua role login).
+
+    Sengaja hanya angka total tanpa rincian transaksi, agar pegawai yang
+    catatannya dibatasi miliknya sendiri tetap bisa melihat posisi kas
+    perusahaan (read-only) tanpa membuka daftar Kas milik user lain.
+    Aturan hitung sama dengan halaman Keuangan:
+    pemasukan = penjualan telur + kas masuk;
+    pengeluaran = semua Biaya + kas keluar.
+    """
+    income_egg = float(
+        db.query(func.coalesce(func.sum(EggSale.total_price), 0.0)).scalar() or 0
+    )
+    income_cash = float(
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0.0))
+        .filter(CashTransaction.direction == CashDirection.masuk)
+        .scalar() or 0
+    )
+    expense_cost = float(
+        db.query(func.coalesce(func.sum(CostRecord.amount), 0.0)).scalar() or 0
+    )
+    expense_cash = float(
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0.0))
+        .filter(CashTransaction.direction == CashDirection.keluar)
+        .scalar() or 0
+    )
+    income = income_egg + income_cash
+    expense = expense_cost + expense_cash
+    return {
+        "balance": income - expense,
+        "income": income,
+        "expense": expense,
+        "income_egg": income_egg,
+        "income_cash": income_cash,
+        "expense_cost": expense_cost,
+        "expense_cash": expense_cash,
+    }
 
 
 @router.get("/{tx_id}", response_model=CashTransactionResponse)

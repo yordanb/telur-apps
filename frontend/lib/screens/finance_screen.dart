@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import '../widgets/responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import '../providers/auth_provider.dart';
 import '../providers/egg_sale_provider.dart';
 import '../providers/cost_record_provider.dart';
 import '../providers/cash_transaction_provider.dart';
 import '../providers/capital_injection_provider.dart';
 import '../models/cost_record.dart';
 import '../models/capital_injection.dart';
+import '../services/api_service.dart';
 import '../services/sync_service.dart';
 import 'cash_transaction_screen.dart';
 import 'capital_injection_screen.dart';
@@ -31,6 +34,32 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   /// Periode dalam hari; 0 = semua data.
   int _periodDays = 30;
 
+  /// Ringkasan saldo kas perusahaan (read-only, semua role) — untuk pegawai
+  /// yang rincian Keuangannya dibatasi miliknya sendiri.
+  Map<String, dynamic>? _companySummary;
+
+  Future<void> _loadCompanySummary() async {
+    try {
+      final res = await ApiService.get('/cash-transactions/company-summary');
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        if (data is Map<String, dynamic> && mounted) {
+          setState(() => _companySummary = data);
+        }
+      }
+    } catch (_) {
+      // Offline / gagal: biarkan ringkasan terakhir (jika ada).
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Muat ringkasan saldo perusahaan saat layar dibuka (pull-to-refresh
+    // tetap memuat ulang lewat _loadData).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCompanySummary());
+  }
+
   Future<void> _loadData() async {
     await SyncService.syncAll();
     await Future.wait([
@@ -38,6 +67,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       ref.read(costRecordProvider.notifier).fetchRecords(),
       ref.read(cashTransactionProvider.notifier).fetchTransactions(),
       ref.read(capitalInjectionProvider.notifier).fetchInjections(),
+      _loadCompanySummary(),
     ]);
     ref.invalidate(pendingCountProvider);
   }
@@ -82,6 +112,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         .where((e) => !e.isIncome)
         .fold<double>(0, (sum, e) => sum + e.amount);
 
+    final isPegawai =
+        ref.watch(authProvider.select((s) => s.user?.role == 'pegawai'));
+
     final income = incomeEgg + incomeOther;
     final expense = expenseCost + expenseOther;
     final balance = income - expense;
@@ -121,6 +154,89 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 onChanged: (v) => setState(() => _periodDays = v),
               ),
               const SizedBox(height: 12),
+              if (isPegawai) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Rincian di bawah ini menampilkan catatan milik Anda saja '
+                    '(penjualan, biaya, dan kas yang Anda catat). Saldo '
+                    'perusahaan dilihat oleh admin/investor.',
+                    style: TextStyle(fontSize: 12, color: Colors.brown),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_companySummary != null)
+                  Card(
+                    child: Padding(
+                      padding: ResponsiveInsets.all(context, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Saldo Kas Perusahaan',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Text(
+                                  'ringkasan',
+                                  style: TextStyle(
+                                      fontSize: 11, color: Colors.black54),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Rp ${formatter.format((_companySummary!['balance'] as num?)?.toDouble() ?? 0)}',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: ((_companySummary!['balance'] as num?) ??
+                                          0) >=
+                                      0
+                                  ? Colors.green
+                                  : Colors.red,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Masuk: Rp ${formatter.format((_companySummary!['income'] as num?)?.toDouble() ?? 0)}  ·  '
+                            'Keluar: Rp ${formatter.format((_companySummary!['expense'] as num?)?.toDouble() ?? 0)}',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.black87),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Seluruh data (semua waktu), tanpa rincian transaksi.',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: Colors.grey[600]),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (_companySummary != null) const SizedBox(height: 12),
+              ],
               _BalanceCard(
                 income: income,
                 expense: expense,

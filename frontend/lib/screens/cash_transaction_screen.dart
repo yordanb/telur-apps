@@ -47,6 +47,25 @@ class _CashTransactionScreenState
       ),
       body: Column(
         children: [
+          if (ref.watch(authProvider.select(
+                  (s) => s.user?.role == 'pegawai')) ??
+              false)
+            Container(
+              width: double.infinity,
+              margin: ResponsiveInsets.only(
+                  context, left: 16, top: 12, right: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Menampilkan catatan kas milik Anda saja. Catatan kas yang '
+                'dibuat admin/user lain dan saldo perusahaan (lihat di menu '
+                'Keuangan) tidak tampil di sini.',
+                style: TextStyle(fontSize: 12, color: Colors.brown),
+              ),
+            ),
           Padding(
             padding: ResponsiveInsets.only(context, left: 16, top: 12, right: 16),
             child: Row(

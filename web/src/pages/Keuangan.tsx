@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { fmtDate, fmtRp, toISODate } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { getOne, list } from '../lib/crud';
 import { ErrorBox, PageHead } from '../components/ui';
 
@@ -33,6 +34,16 @@ interface CapitalSummary {
   by_pemodal: { pemodal: string; total: number; count: number }[];
 }
 
+interface CompanySummary {
+  balance: number;
+  income: number;
+  expense: number;
+  income_egg: number;
+  income_cash: number;
+  expense_cost: number;
+  expense_cash: number;
+}
+
 const PERIODS = [
   { days: 7, label: '7 hari' },
   { days: 30, label: '30 hari' },
@@ -45,11 +56,16 @@ const PERIODS = [
 // pengeluaran = SEMUA Biaya + kas keluar.
 // Pemberian pakan tidak menyentuh kas.
 export default function Keuangan() {
+  const { user } = useAuth();
+  // Pegawai hanya menerima data Keuangan miliknya sendiri; saldo perusahaan
+  // ditampilkan terpisah dari endpoint ringkas read-only.
+  const isPegawai = user?.role === 'pegawai';
   const [days, setDays] = useState(30);
   const [sales, setSales] = useState<Sale[]>([]);
   const [costs, setCosts] = useState<Cost[]>([]);
   const [cash, setCash] = useState<Cash[]>([]);
   const [capital, setCapital] = useState<CapitalSummary | null>(null);
+  const [company, setCompany] = useState<CompanySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,16 +79,18 @@ export default function Keuangan() {
       const sumQ = days === 0 ? '' : `?start_date=${toISODate(
         new Date(Date.now() - (days - 1) * 86400000),
       )}`;
-      const [s, c, k, cap] = await Promise.all([
+      const [s, c, k, cap, comp] = await Promise.all([
         list<Sale>(`/egg-sales/${q || '?limit=1000'}`),
         list<Cost>(`/cost-records/${q || '?limit=1000'}`),
         list<Cash>(`/cash-transactions/${q || '?limit=1000'}`),
         getOne<CapitalSummary>(`/capital-injections/summary${sumQ}`),
+        getOne<CompanySummary>('/cash-transactions/company-summary'),
       ]);
       setSales(s);
       setCosts(c);
       setCash(k);
       setCapital(cap);
+      setCompany(comp);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat');
     } finally {
@@ -152,6 +170,35 @@ export default function Keuangan() {
       </div>
 
       <ErrorBox msg={error} />
+      {isPegawai && (
+        <>
+          <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Rincian di bawah ini <b>menampilkan catatan milik Anda saja</b> (penjualan,
+            biaya, dan kas yang Anda catat). Saldo perusahaan dilihat oleh admin/investor.
+          </p>
+          {company && (
+            <div className="rounded-2xl bg-white p-5 shadow">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold text-gray-900">🏢 Saldo kas perusahaan</h2>
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                  ringkasan · read-only
+                </span>
+              </div>
+              <p className={`mt-1 text-3xl font-bold ${company.balance >= 0 ? 'text-green-700' : 'text-red-600'}`}>
+                {fmtRp(company.balance)}
+              </p>
+              <div className="mt-2 grid gap-1 text-sm text-gray-600 sm:grid-cols-2">
+                <span>Total masuk: <b className="text-gray-900">{fmtRp(company.income)}</b></span>
+                <span>Total keluar: <b className="text-gray-900">{fmtRp(company.expense)}</b></span>
+              </div>
+              <p className="mt-2 text-xs text-gray-500">
+                Seluruh data (semua waktu), tanpa rincian transaksi.
+                Masuk = penjualan telur + kas masuk; keluar = semua Biaya + kas keluar.
+              </p>
+            </div>
+          )}
+        </>
+      )}
       {loading ? (
         <p className="py-6 text-center text-gray-500">Memuat…</p>
       ) : (

@@ -110,6 +110,12 @@ export default function Kas() {
         title="👛 Kas Manual"
         action={writable && <Btn kind="primary" onClick={openCreate}>+ Catat kas</Btn>}
       />
+      {user?.role === 'pegawai' && (
+        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Menampilkan catatan kas <b>milik Anda saja</b>. Catatan kas yang dibuat
+          admin/user lain dan saldo perusahaan (lihat di menu Keuangan) tidak tampil di sini.
+        </p>
+      )}
       <FilterBar>
         <Field label="Dari">
           <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={inputCls} />

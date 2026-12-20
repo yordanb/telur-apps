@@ -140,6 +140,7 @@ bersama); hapus ayam hanya pemilik/admin.
 | CRUD | `/api/cost-records/` | Biaya; kategori pakan wajib `feed_type`+kg+harga |
 | POST/DELETE | `/api/cost-records/{id}/evidence` | Upload/hapus gambar bukti belanja (field `evidence`, ≤5MB, jpg/png/webp) |
 | CRUD | `/api/egg-sales/` | Penjualan; `total_price` dihitung server |
+| GET | `/api/cash-transactions/company-summary` | Ringkasan saldo kas perusahaan (read-only, semua role; tanpa rincian) |
 | CRUD | `/api/cash-transactions/` | Kas masuk/keluar manual |
 | CRUD | `/api/capital-injections/` | Pemodalan: `pemodal`, `amount`, `date`, `notes`; otomatis buat kas masuk "Setoran modal" |
 | POST/DELETE | `/api/capital-injections/{id}/evidence` | Upload/hapus gambar bukti transfer (field `evidence`, ≤5MB, jpg/png/webp; disajikan di `/uploads/`) |
