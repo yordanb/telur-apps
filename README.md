@@ -5,22 +5,54 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 
 ## Fitur
 
-- **Produksi Telur**: total harian + **rincian per ekor ayam** (ID ayam, jumlah butir)
+- **Produksi Telur**: total harian + **rincian per ekor ayam** (ID ayam, jumlah butir;
+  baris rincian baru di Android otomatis terisi Butir = 1)
 - **Register Ayam**: identitas per ekor (kode unik, nama, jenis, status) + **foto profil**
 - **Produktivitas Ayam**: telur/ekor/hari, laying rate %, peringkat teratas/terbawah
 - **Pemberian Pakan (Feeding)**: catat pakan yang diberikan + **stok sisa per jenis pakan** (dibatasi stok, tidak bisa over)
-- **Biaya**: pakan (otomatis tercatat saat beli, lengkap dengan kg & harga/kg), obat-obatan, operasional + subkategori kandang/pembelian ayam, lain-lain, **dengan bukti belanja (gambar)** per transaksi
+- **Biaya**: pakan (otomatis tercatat saat beli, lengkap dengan kg & harga/kg), obat-obatan,
+  operasional (subkategori: Perbaikan kandang, Perawatan kandang, Pembuatan kandang baru,
+  **Pembelian ayam (DOC/pullet)**, **Pembelian kandang & peralatan**), lain-lain —
+  **setiap transaksi bisa dilampiri gambar bukti belanja** (JPG/PNG/WebP ≤5 MB; unggah di
+  form Tambah/Ubah, tombol **🧾 Lihat bukti belanja** membuka pop-up gambar)
 - **Penjualan Telur**: per butir / per kg, total dihitung server
 - **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
-- **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode
-- **Transaksi Kas**: pemasukan lain (ayam afkir, modal) & pengeluaran lain
+- **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode,
+  rincian per kategori, kartu Pemodalan, arus terakhir
+- **Transaksi Kas**: pemasukan lain (ayam afkir, setoran modal, lain-lain) & pengeluaran lain
 - **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor,
-  **bukti transfer (gambar)** (setiap setoran otomatis tercatat sebagai kas masuk "Setoran modal", ubah/hapus ikut sinkron; rekap per pemodal)
+  catatan opsional, dan **bukti transfer (gambar)**. Setiap setoran **otomatis tercatat
+  sebagai kas masuk kategori “Setoran modal”** (ubah/hapus di Pemodalan ikut menyinkronkan
+  kas; jika kas dihapus manual dari menu Kas, catatan modal tetap ada dengan penanda
+  “kas terpisah”). Tersedia total, jumlah setoran, jumlah pemodal, dan **rekap per pemodal**
+  dengan filter tanggal; tombol **🧾 Lihat bukti setor** membuka pop-up bukti transfer.
 - **Statistik**: grafik produksi, ayam, biaya, pendapatan
-- **3 Role**: admin (semua + kelola user), pegawai (input & lihat milik sendiri), investor (lihat semua, read-only)
+- **Bantuan** (web): panduan tiap menu + matriks hak akses; **log aktivitas** otomatis
+  untuk semua aksi tulis (admin melihat di Manajemen → Log Aktivitas)
+- **3 Role**: admin (semua + kelola user), pegawai (input & lihat miliknya sendiri),
+  investor (lihat semua, read-only)
 - **Mode Offline (Android)**: catat tanpa internet → antrean lokal → terkirim otomatis saat online
 - **Profil & ganti password** langsung dari aplikasi/web
 - **Notifikasi harian** (Android), pilihan 3 warna tema
+
+## Perhitungan Keuangan
+
+Rumus baku (dipakai web, Android, dan endpoint ringkasan perusahaan):
+
+- **Pemasukan** = penjualan telur + seluruh kas masuk (termasuk “Setoran modal”)
+- **Pengeluaran** = **semua Biaya** (termasuk pembelian ayam/kandang di kategori operasional)
+  + seluruh kas keluar
+- **Saldo** = pemasukan − pengeluaran
+
+Catatan:
+- Setoran modal di menu **Pemodalan** hanya menambah uang masuk. **Belanja** pembelian
+  ayam/kandang/peralatan dicatat di menu **Biaya** (kategori operasional) agar saldo akurat —
+  jangan input dua kali di Kas.
+- Pemberian pakan hanya mengatur stok dan tidak memengaruhi kas.
+- Untuk role **pegawai**, halaman Kas/Keuangan hanya menampilkan catatan miliknya sendiri
+  (banner “Menampilkan catatan milik Anda saja…”). Posisi kas perusahaan tetap bisa
+  dilihat lewat kartu **“Saldo kas perusahaan”** (read-only: total masuk, total keluar,
+  saldo — tanpa rincian transaksi) dari `GET /api/cash-transactions/company-summary`.
 
 ## Struktur Project
 
@@ -28,23 +60,32 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 .
 ├── backend/                 # FastAPI + PostgreSQL 15 (Docker)
 │   ├── app/
-│   │   ├── routers/        # auth, users, egg_production (+rincian),
+│   │   ├── routers/        # auth, user_management, egg_production (+rincian),
 │   │   │                   # chickens (+foto), chicken_management,
 │   │   │                   # feedings (+stok), feed_records (pensiun),
-│   │   │                   # cost_records, egg_sales, cash_transactions,
-│   │   │                   # capital_injections (pemodalan), statistics
+│   │   │                   # cost_records (+bukti belanja), egg_sales,
+│   │   │                   # cash_transactions (+company-summary),
+│   │   │                   # capital_injections (+bukti transfer, summary),
+│   │   │                   # statistics, activity_logs
 │   │   ├── models.py       # SQLAlchemy models
 │   │   ├── schemas.py      # Pydantic schemas
-│   │   ├── auth.py         # JWT guards (require_editor/require_admin)
+│   │   ├── auth.py         # JWT guards (require_editor/require_admin/can_view_all_data)
+│   │   ├── activity.py     # Audit log otomatis (middleware describe_write)
 │   │   └── main.py         # Entry point + migrasi startup + /uploads
 │   ├── docker-compose.yml  # egg-api (8800), egg-db (5445), egg-backup
 │   └── requirements.txt
 ├── frontend/               # Flutter Android (Riverpod + GoRouter)
 │   └── lib/
-│       ├── models/ providers/ screens/ services/ widgets/ utils/
+│       ├── models/         # termasuk capital_injection.dart, cost_record.dart
+│       ├── providers/      # cache + antrean offline per modul
+│       ├── screens/        # termasuk capital_injection_screen.dart,
+│       │                   # finance_screen.dart, cost_record_screen.dart
+│       ├── services/       # api_service, sync_service, local_storage_service
+│       └── widgets/ utils/
 ├── web/                    # React + Vite + TS + Tailwind (TailAdmin)
 │   ├── src/pages/          # Login, Dashboard, Statistik, Produksi, Ayam,
-│   │                       # Pakan, Biaya, Penjualan, Kas, Pemodalan, Pengguna, Pengaturan
+│   │                       # Pakan, Biaya, Penjualan, Kas, Keuangan, Pemodalan,
+│   │                       # Bantuan, Pengguna, Pengaturan
 │   ├── Dockerfile          # multi-stage node → nginx
 │   ├── docker-compose.yml  # egg-web (8801), lifecycle terpisah
 │   └── nginx.conf          # SPA fallback
@@ -63,18 +104,37 @@ docker compose up -d --build
 - API: `http://localhost:8800` → docs di `/docs`, skema di `/openapi.json`
 - DB: `localhost:5445` (PostgreSQL 15)
 - Backup: manual bila perlu (lihat komentar di `backend/docker-compose.yml`); file lama di `backend/backups/`
-- Migrasi skema jalan otomatis saat container start (lihat `app/main.py`)
+- Migrasi skema jalan otomatis saat container start (`app/main.py`): tabel baru dibuat via
+  `create_all`, kolom baru via `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (antara lain
+  `capital_injections.evidence_path`, `cost_records.evidence_path`,
+  `cost_records.subcategory`, kolom pakan di biaya, `users.theme_color`), enum `investor`
+  ditambahkan ke `userrole`, dan data `feed_records` lama dipindah ke Biaya-pakan.
 
 > ⚠️ Jangan pernah `docker compose down -v` / `volume prune` di server —
-> menghapus seluruh data.
+> menghapus seluruh data. File gambar (foto ayam, bukti transfer, bukti belanja)
+> disimpan di volume `uploads` dan disajikan di `/uploads/...`.
 
 ## Deploy ke VPS
 
 ```bash
 cd /opt/projects/telur-apps
 git pull
-cd backend && docker compose up -d --build     # tanpa -v
+cd backend && docker compose up -d --build     # tanpa -v; migrasi kolom/tabel otomatis
 cd ../web && cp .env.example .env && docker compose up -d --build
+```
+
+Lalu di laptop, bila ada perubahan aplikasi Android:
+
+```bash
+cd frontend
+flutter build apk --release
+# hasil: build/app/outputs/flutter-apk/app-release.apk → install ke HP
+```
+
+Urutan: **backend dulu** (kontrak API), baru web/APK. Cek cepat backend baru aktif:
+
+```bash
+curl -s https://egg.mibt.my.id/openapi.json | grep -o capital-injections | head -1
 ```
 
 Routing Nginx (`mibt-nginx`, `docker exec mibt-nginx nginx -s reload` sesudah edit):
@@ -91,7 +151,7 @@ flutter build apk --release
 ```
 
 Base URL API: `frontend/lib/services/api_service.dart` (`baseUrl`,
-`serverRoot` untuk foto).
+`serverRoot` untuk foto/bukti yang disajikan di `/uploads/...`).
 
 ## Setup Web Dashboard
 
@@ -118,10 +178,17 @@ Login memakai `POST {VITE_API_URL}/auth/login` (form-urlencoded), JWT di
 |---|---|---|---|
 | Lihat semua data | ✅ | ❌ (milik sendiri) | ✅ |
 | Input/edit/hapus data | ✅ | ✅ milik sendiri | ❌ read-only |
-| Manajemen user | ✅ | ❌ | ❌ |
+| Manajemen user & log aktivitas | ✅ | ❌ | ❌ |
+| Ringkasan saldo kas perusahaan | ✅ | ✅ (read-only, tanpa rincian) | ✅ |
 
-Pengecualian: register ayam & stok pakan terlihat semua role (aset kandang
-bersama); hapus ayam hanya pemilik/admin.
+Pengecualian & catatan:
+- Register ayam & stok pakan terlihat semua role (**aset kandang bersama**); hapus ayam
+  hanya pemilik/admin.
+- **Uang per-user**: data Biaya, Kas, Penjualan, Pemodalan, dan Keuangan difilter
+  `user_id` untuk pegawai. Pemodalan mencatat kas masuk otomatis dengan `user_id` =
+  pencatat. Investor read-only tetapi melihat semua data.
+- Khusus pegawai tersedia kartu **Saldo kas perusahaan** di halaman Keuangan (web &
+  Android) yang mengambil ringkasan read-only tanpa rincian transaksi.
 
 ## API Endpoints (ringkas)
 
@@ -137,17 +204,17 @@ bersama); hapus ayam hanya pemilik/admin.
 | CRUD | `/api/egg-productions/` | + `details[]` per ayam; total dihitung server |
 | CRUD | `/api/chickens/` | Register ayam; `POST /{id}/photo` upload foto |
 | CRUD | `/api/feedings/` | Pemberian pakan (validasi stok); `GET /feedings/stock` sisa global |
-| CRUD | `/api/cost-records/` | Biaya; kategori pakan wajib `feed_type`+kg+harga |
-| POST/DELETE | `/api/cost-records/{id}/evidence` | Upload/hapus gambar bukti belanja (field `evidence`, ≤5MB, jpg/png/webp) |
+| CRUD | `/api/cost-records/` | Biaya; kategori pakan wajib `feed_type`+kg+harga; operasional pakai `subcategory` |
+| POST/DELETE | `/api/cost-records/{id}/evidence` | Upload/hapus gambar bukti belanja (field `evidence`, ≤5MB, jpg/png/webp); hapus biaya ikut menghapus file |
 | CRUD | `/api/egg-sales/` | Penjualan; `total_price` dihitung server |
-| GET | `/api/cash-transactions/company-summary` | Ringkasan saldo kas perusahaan (read-only, semua role; tanpa rincian) |
-| CRUD | `/api/cash-transactions/` | Kas masuk/keluar manual |
-| CRUD | `/api/capital-injections/` | Pemodalan: `pemodal`, `amount`, `date`, `notes`; otomatis buat kas masuk "Setoran modal" |
-| POST/DELETE | `/api/capital-injections/{id}/evidence` | Upload/hapus gambar bukti transfer (field `evidence`, ≤5MB, jpg/png/webp; disajikan di `/uploads/`) |
-| GET | `/api/capital-injections/summary` | Total modal disetor + rekap per pemodal (filter `start_date`/`end_date`) |
+| GET | `/api/cash-transactions/company-summary` | Ringkasan saldo kas perusahaan: `{balance, income, expense, income_egg, income_cash, expense_cost, expense_cash}` — semua role login, read-only, tanpa rincian |
+| CRUD | `/api/cash-transactions/` | Kas masuk/keluar manual; hapus kas melepas tautan pemodalan |
+| CRUD | `/api/capital-injections/` | Pemodalan: `pemodal`, `amount` (>0), `date`, `notes`; otomatis buat kas masuk “Setoran modal” (ubah/hapus ikut sinkron); filter `pemodal`, `start_date`, `end_date` |
+| GET | `/api/capital-injections/summary` | `{total, count, by_pemodal:[{pemodal,total,count}]}` (filter `start_date`/`end_date`) |
+| POST/DELETE | `/api/capital-injections/{id}/evidence` | Upload/hapus gambar bukti transfer (field `evidence`, ≤5MB, jpg/png/webp; disajikan di `/uploads/`); hapus catatan ikut menghapus file |
 | GET | `/api/statistics/daily`, `/monthly` | Agregat produksi, biaya, pendapatan, kas |
 | CRUD | `/api/users/` | Admin only |
-| GET | `/uploads/<file>` | File statis foto ayam |
+| GET | `/uploads/<file>` | File statis: foto ayam, bukti transfer, bukti belanja |
 
 Tabel `feed_records` sudah **dipensiunkan** (datanya dimigrasikan otomatis ke
 Biaya-pakan saat start; jangan dipakai untuk fitur baru).
