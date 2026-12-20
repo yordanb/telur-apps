@@ -71,6 +71,7 @@ sehingga data hari-H tidak muncul).
 | `/cost-records/` | Biaya | Kategori: pakan/obat/operasional/lainnya. Jika `pakan`: wajib `feed_type`, `quantity_kg`, `price_per_kg`; `amount` = qty×harga. Jika operasional: `subcategory` (Perbaikan/Perawatan/Pembuatan kandang) |
 | `/egg-sales/` | Penjualan | `unit` butir/kg; `total_price` **dihitung server** |
 | `/cash-transactions/` | Kas manual | `direction` masuk/keluar; `amount` > 0 (server menolak ≤0) |
+| `/capital-injections/` | Pemodalan (2026-12-20) | Catatan modal: `pemodal` (wajib, di-trim), `amount` > 0, `date` = kapan disetor, `notes`. **Setiap setoran otomatis membuat** kas masuk `cash_transactions` (kategori `Setoran modal`, deskripsi `Setoran modal dari <pemodal>`, `user_id` = pencatat, tanggal & nominal sama) dan menautkan `cash_transaction_id`. Ubah → kas tertaut ikut diubah; hapus → kas tertaut ikut dihapus. Jika kas dihapus dari `/cash-transactions/`, tautan dilepas (`null`) dan catatan modal tetap ada. `GET /summary?start_date&end_date` → `{total, count, by_pemodal:[{pemodal,total,count}]}` (tanpa paginasi). Hak: lihat = `can_view_all_data` (admin/investor semua, pegawai miliknya); tulis = `require_editor` |
 | `/statistics/daily` | Statistik harian | Berbasis tanggal produksi; ada `feed_cost` (dari Biaya-pakan), `other_cost`, `sales_revenue` |
 | `/statistics/monthly` | Statistik bulanan | +`total_sales_revenue`, `total_other_income`, `total_other_expense` |
 | `/users/` | Manajemen user | Admin only. Role: admin/pegawai/investor |
@@ -80,12 +81,16 @@ sehingga data hari-H tidak muncul).
 2. **Keuangan**: pemasukan = penjualan telur + kas masuk; pengeluaran = SEMUA Biaya + kas keluar. Catatan Pakan/feeding tidak menyentuh kas.
 3. **Ayam bersama, uang per-user**: ayam & stok terlihat semua role; Biaya/kas difilter pemilik utk pegawai.
 4. Foto: `photo_path` = `uploads/<file>` → URL penuh = `https://egg.mibt.my.id/uploads/<file>`.
+5. **Pemodalan**: setoran modal dicatat di `/capital-injections/` dan otomatis menjadi kas masuk kategori `Setoran modal` — JANGAN input ulang manual di Kas (dobel). Keuangan tetap: pemasukan = penjualan telur + kas masuk (modal sudah termasuk di situ). Server selalu membuat kas tertaut saat input baru dan ikut menyinkronkan saat ubah/hapus.
 
 ## 3. Database
 
 PostgreSQL 15. Tabel: `users`, `egg_productions`, `egg_production_details`,
 `chickens`, `chicken_managements`, `feed_records` (pensiun/kosong),
 `feedings`, `cost_records`, `egg_sales`, `cash_transactions`,
+`capital_injections` (pemodalan: `pemodal`, `amount`, `date`, `notes`,
+`cash_transaction_id` → FK `cash_transactions.id` ON DELETE SET NULL; dibuat
+via `create_all`, tanpa migrasi DDL),
 `activity_logs` (audit: user, aksi, detail, IP, waktu; dibuat via
 `create_all`, tanpa migrasi DDL).
 Kolom tambah manual (pola `ADD COLUMN IF NOT EXISTS` di `main.py`):
@@ -216,3 +221,14 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   via localStorage. Web saja.
 - Login info IP (2026-10-04): catatan JWT dihapus, tampil "IP Anda: …"
   dari `GET /api/auth/client-ip`. Deploy backend + web.
+- Pemodalan (2026-12-20): modul baru catatan modal — **siapa pemodal**,
+  **jumlah modal disetor**, **kapan disetor**, catatan opsional. Backend
+  `capital_injections` + CRUD `/api/capital-injections/` + `/summary`
+  (rekap per pemodal); setiap setoran otomatis membuat kas masuk kategori
+  `Setoran modal` (ubah/hapus ikut sinkron). Web: menu 🏦 Pemodalan
+  (daftar + rekap + total) + kartu Pemodalan di Keuangan + Bantuan.
+  Android: layar Pemodalan (offline queue), kartu di menu Data, ringkasan
+  per pemodal + tombol di Keuangan. Diuji backend: smoke test sqlite
+  (create/update/delete, sinkron kas, validasi 400, investor 403, pegawai
+  scoped, audit log) + `npm run build` + `flutter analyze` (tanpa error).
+  **Deploy perlu backend + web + APK baru.**

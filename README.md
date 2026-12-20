@@ -14,6 +14,8 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode
 - **Transaksi Kas**: pemasukan lain (ayam afkir, modal) & pengeluaran lain
+- **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor
+  (setiap setoran otomatis tercatat sebagai kas masuk "Setoran modal", ubah/hapus ikut sinkron; rekap per pemodal)
 - **Statistik**: grafik produksi, ayam, biaya, pendapatan
 - **3 Role**: admin (semua + kelola user), pegawai (input & lihat milik sendiri), investor (lihat semua, read-only)
 - **Mode Offline (Android)**: catat tanpa internet → antrean lokal → terkirim otomatis saat online
@@ -30,7 +32,7 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 │   │   │                   # chickens (+foto), chicken_management,
 │   │   │                   # feedings (+stok), feed_records (pensiun),
 │   │   │                   # cost_records, egg_sales, cash_transactions,
-│   │   │                   # statistics
+│   │   │                   # capital_injections (pemodalan), statistics
 │   │   ├── models.py       # SQLAlchemy models
 │   │   ├── schemas.py      # Pydantic schemas
 │   │   ├── auth.py         # JWT guards (require_editor/require_admin)
@@ -42,7 +44,7 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 │       ├── models/ providers/ screens/ services/ widgets/ utils/
 ├── web/                    # React + Vite + TS + Tailwind (TailAdmin)
 │   ├── src/pages/          # Login, Dashboard, Statistik, Produksi, Ayam,
-│   │                       # Pakan, Biaya, Penjualan, Kas, Pengguna, Pengaturan
+│   │                       # Pakan, Biaya, Penjualan, Kas, Pemodalan, Pengguna, Pengaturan
 │   ├── Dockerfile          # multi-stage node → nginx
 │   ├── docker-compose.yml  # egg-web (8801), lifecycle terpisah
 │   └── nginx.conf          # SPA fallback
@@ -138,6 +140,8 @@ bersama); hapus ayam hanya pemilik/admin.
 | CRUD | `/api/cost-records/` | Biaya; kategori pakan wajib `feed_type`+kg+harga |
 | CRUD | `/api/egg-sales/` | Penjualan; `total_price` dihitung server |
 | CRUD | `/api/cash-transactions/` | Kas masuk/keluar manual |
+| CRUD | `/api/capital-injections/` | Pemodalan: `pemodal`, `amount`, `date`, `notes`; otomatis buat kas masuk "Setoran modal" |
+| GET | `/api/capital-injections/summary` | Total modal disetor + rekap per pemodal (filter `start_date`/`end_date`) |
 | GET | `/api/statistics/daily`, `/monthly` | Agregat produksi, biaya, pendapatan, kas |
 | CRUD | `/api/users/` | Admin only |
 | GET | `/uploads/<file>` | File statis foto ayam |

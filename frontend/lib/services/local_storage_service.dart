@@ -18,6 +18,7 @@ class LocalStorageService {
   static const String costRecordQueueKey = 'offline_cost_records';
   static const String eggSaleQueueKey = 'offline_egg_sales';
   static const String cashTransactionQueueKey = 'offline_cash_transactions';
+  static const String capitalInjectionQueueKey = 'offline_capital_injections';
   static const String chickenQueueKey = 'offline_chickens';
 
   // ============ Kunci cache (respons terakhir dari server) ============
@@ -28,6 +29,7 @@ class LocalStorageService {
   static const String costRecordCacheKey = 'cache_cost_records';
   static const String eggSaleCacheKey = 'cache_egg_sales';
   static const String cashTransactionCacheKey = 'cache_cash_transactions';
+  static const String capitalInjectionCacheKey = 'cache_capital_injections';
   static const String chickenCacheKey = 'cache_chickens';
 
   static Future<List<Map<String, dynamic>>> readList(String key) async {

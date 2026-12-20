@@ -42,6 +42,7 @@ class User(Base):
     cost_records = relationship("CostRecord", back_populates="user")
     egg_sales = relationship("EggSale", back_populates="user")
     cash_transactions = relationship("CashTransaction", back_populates="user")
+    capital_injections = relationship("CapitalInjection", back_populates="user")
     chickens = relationship("Chicken", back_populates="user")
     feedings = relationship("Feeding", back_populates="user")
 
@@ -163,6 +164,35 @@ class CashTransaction(Base):
 
     # Relationships
     user = relationship("User", back_populates="cash_transactions")
+
+
+class CapitalInjection(Base):
+    """Catatan pemodalan: siapa pemodal, berapa modal disetor, kapan disetor.
+
+    Setiap setoran otomatis dibuatkan kas masuk kategori 'Setoran modal' agar
+    ikut saldo Keuangan; id kas tersebut disimpan untuk sinkron ubah/hapus
+    (tidak dobel input). Tabel baru → dibuat otomatis oleh create_all.
+    """
+
+    __tablename__ = "capital_injections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    date = Column(DateTime(timezone=True), nullable=False)  # kapan disetor
+    pemodal = Column(String(100), nullable=False)  # siapa pemodal
+    amount = Column(Float, nullable=False)  # jumlah modal disetor
+    notes = Column(Text, nullable=True)
+    # Kas masuk otomatis yang terhubung (nullable: entri lama / kas dihapus).
+    cash_transaction_id = Column(
+        Integer,
+        ForeignKey("cash_transactions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # Relationships
+    user = relationship("User", back_populates="capital_injections")
 
 
 class Chicken(Base):

@@ -298,6 +298,48 @@ class CashTransactionResponse(CashTransactionBase):
         from_attributes = True
 
 
+# ============== Capital Injection Schemas (Pemodalan) ==============
+class CapitalInjectionBase(BaseModel):
+    date: datetime
+    pemodal: str
+    amount: float
+    notes: Optional[str] = None
+
+
+class CapitalInjectionCreate(CapitalInjectionBase):
+    pass
+
+
+class CapitalInjectionUpdate(BaseModel):
+    date: Optional[datetime] = None
+    pemodal: Optional[str] = None
+    amount: Optional[float] = None
+    notes: Optional[str] = None
+
+
+class CapitalInjectionResponse(CapitalInjectionBase):
+    id: int
+    user_id: int
+    cash_transaction_id: Optional[int] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class PemodalSummary(BaseModel):
+    pemodal: str
+    total: float
+    count: int
+
+
+class CapitalSummary(BaseModel):
+    total: float
+    count: int
+    by_pemodal: List[PemodalSummary] = []
+
+
 # ============== Chicken Schemas ==============
 class ChickenBase(BaseModel):
     code: str

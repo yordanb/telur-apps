@@ -85,6 +85,18 @@ const SECTIONS: Section[] = [
     points: [
       'Arah masuk (cth: Penjualan ayam afkir, Setoran modal) atau keluar; jumlah harus > 0.',
       'Kas di luar Biaya: jangan catat pembelian pakan/operasional di sini (sudah di Biaya).',
+      'Khusus "Setoran modal": lebih rapi catat lewat menu 🏦 Pemodalan (otomatis membuat kas masuk ini lengkap dengan nama pemodal & tanggal setor).',
+    ],
+  },
+  {
+    icon: '🏦', title: 'Pemodalan',
+    desc: 'Catatan modal: siapa pemodal, jumlah & tanggal setor',
+    roles: 'Tulis: admin + pegawai. Investor baca saja.',
+    points: [
+      'Catat siapa pemodal, jumlah modal disetor (Rp), kapan disetor, dan catatan opsional.',
+      'Setiap setoran OTOMATIS membuat kas masuk kategori "Setoran modal" → ikut saldo Keuangan, tidak perlu input dua kali.',
+      'Ubah/hapus catatan di sini ikut mengubah/menghapus kas masuk yang tertaut (tidak dobel).',
+      'Rekap per pemodal + total modal disetor mengikuti filter tanggal.',
     ],
   },
   {
@@ -92,7 +104,8 @@ const SECTIONS: Section[] = [
     desc: 'Neraca arus kas + rincian kategori',
     points: [
       'Pemasukan = penjualan telur + kas masuk. Pengeluaran = SEMUA Biaya + kas keluar.',
-      'Pilih periode 7/30/90 hari atau Semua (periode panjang diagregat per bulan di grafik).',
+      'Pilihan periode 7/30/90 hari atau Semua (periode panjang diagregat per bulan di grafik).',
+      'Kartu Pemodalan menampilkan total modal disetor + rekap per pemodal (sudah termasuk di kas masuk, tidak dihitung dua kali).',
       'Maksimal 1000 baris per sumber ditarik; cukup untuk skala saat ini.',
     ],
   },

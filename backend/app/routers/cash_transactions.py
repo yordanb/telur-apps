@@ -4,7 +4,7 @@ from typing import List, Optional
 from datetime import date, timedelta
 from app.database import get_db
 from app.auth import get_current_active_user, require_editor, can_view_all_data
-from app.models import User, CashTransaction
+from app.models import User, CashTransaction, CapitalInjection
 from app.schemas import (
     CashTransactionCreate,
     CashTransactionUpdate,
@@ -114,6 +114,12 @@ def delete_cash_transaction(
 
     if not can_view_all_data(current_user) and tx.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to delete this record")
+
+    # Kas yang dihapus dari sini bisa saja tertaut ke catatan pemodalan;
+    # lepaskan tautannya agar catatan tidak menunjuk kas yang sudah tiada.
+    db.query(CapitalInjection).filter(
+        CapitalInjection.cash_transaction_id == tx.id
+    ).update({CapitalInjection.cash_transaction_id: None}, synchronize_session=False)
 
     db.delete(tx)
     db.commit()

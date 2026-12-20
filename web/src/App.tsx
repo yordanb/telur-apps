@@ -10,6 +10,7 @@ import Pakan from './pages/Pakan';
 import Biaya from './pages/Biaya';
 import Penjualan from './pages/Penjualan';
 import Kas from './pages/Kas';
+import Pemodalan from './pages/Pemodalan';
 import Pengguna from './pages/Pengguna';
 import LogAktivitas from './pages/LogAktivitas';
 import Bantuan from './pages/Bantuan';
@@ -54,6 +55,7 @@ export default function App() {
       <Route path="/biaya" element={authed(<Biaya />)} />
       <Route path="/penjualan" element={authed(<Penjualan />)} />
       <Route path="/kas" element={authed(<Kas />)} />
+      <Route path="/pemodalan" element={authed(<Pemodalan />)} />
       <Route path="/keuangan" element={authed(<Keuangan />)} />
       <Route path="/produktivitas" element={authed(<Produktivitas />)} />
       <Route path="/pengguna" element={authed(<Pengguna />)} />

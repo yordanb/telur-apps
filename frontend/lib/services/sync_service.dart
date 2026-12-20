@@ -83,6 +83,11 @@ const _queues = [
     {'date', 'direction', 'category', 'description', 'amount', 'notes'},
   ),
   _QueueConfig(
+    LocalStorageService.capitalInjectionQueueKey,
+    '/capital-injections/',
+    {'date', 'pemodal', 'amount', 'notes'},
+  ),
+  _QueueConfig(
     LocalStorageService.chickenQueueKey,
     '/chickens/',
     {'code', 'name', 'breed', 'acquired_date', 'status', 'notes'},

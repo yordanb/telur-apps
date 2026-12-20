@@ -6,6 +6,7 @@ import '../providers/feeding_provider.dart';
 import '../providers/cost_record_provider.dart';
 import '../providers/egg_sale_provider.dart';
 import '../providers/cash_transaction_provider.dart';
+import '../providers/capital_injection_provider.dart';
 import '../providers/chicken_provider.dart';
 import '../services/sync_service.dart';
 import 'chicken_management_screen.dart';
@@ -13,6 +14,7 @@ import 'feeding_screen.dart';
 import 'cost_record_screen.dart';
 import 'egg_sale_screen.dart';
 import 'finance_screen.dart';
+import 'capital_injection_screen.dart';
 import 'chicken_screen.dart';
 import 'productivity_screen.dart';
 
@@ -35,6 +37,7 @@ class DataScreen extends ConsumerWidget {
       ref.read(costRecordProvider.notifier).fetchRecords(),
       ref.read(eggSaleProvider.notifier).fetchSales(),
       ref.read(cashTransactionProvider.notifier).fetchTransactions(),
+      ref.read(capitalInjectionProvider.notifier).fetchInjections(),
       ref.read(chickenProvider.notifier).fetchChickens(),
     ]);
     ref.invalidate(pendingCountProvider);
@@ -56,6 +59,9 @@ class DataScreen extends ConsumerWidget {
     );
     final cashCount = ref.watch(
       cashTransactionProvider.select((s) => s.transactions.length),
+    );
+    final capitalCount = ref.watch(
+      capitalInjectionProvider.select((s) => s.injections.length),
     );
     final registryCount = ref.watch(
       chickenProvider.select((s) => s.chickens.length),
@@ -138,6 +144,17 @@ class DataScreen extends ConsumerWidget {
               count: saleCount,
               countLabel: 'transaksi',
               onTap: () => _open(context, const EggSaleScreen()),
+            ),
+            const SizedBox(height: 12),
+            _DataCard(
+              icon: Icons.savings,
+              color: Colors.blue,
+              title: 'Pemodalan',
+              subtitle:
+                  'Siapa pemodal, jumlah & tanggal setor (otomatis masuk Kas)',
+              count: capitalCount,
+              countLabel: 'setoran',
+              onTap: () => _open(context, const CapitalInjectionScreen()),
             ),
             const SizedBox(height: 12),
             _DataCard(

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { fmtDate, fmtRp, toISODate } from '../lib/api';
-import { list } from '../lib/crud';
+import { getOne, list } from '../lib/crud';
 import { ErrorBox, PageHead } from '../components/ui';
 
 interface Sale {
@@ -27,6 +27,12 @@ interface Cash {
   amount: number;
 }
 
+interface CapitalSummary {
+  total: number;
+  count: number;
+  by_pemodal: { pemodal: string; total: number; count: number }[];
+}
+
 const PERIODS = [
   { days: 7, label: '7 hari' },
   { days: 30, label: '30 hari' },
@@ -43,6 +49,7 @@ export default function Keuangan() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [costs, setCosts] = useState<Cost[]>([]);
   const [cash, setCash] = useState<Cash[]>([]);
+  const [capital, setCapital] = useState<CapitalSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,14 +60,19 @@ export default function Keuangan() {
       const q = days === 0 ? '' : `?start_date=${toISODate(
         new Date(Date.now() - (days - 1) * 86400000),
       )}&limit=1000`;
-      const [s, c, k] = await Promise.all([
+      const sumQ = days === 0 ? '' : `?start_date=${toISODate(
+        new Date(Date.now() - (days - 1) * 86400000),
+      )}`;
+      const [s, c, k, cap] = await Promise.all([
         list<Sale>(`/egg-sales/${q || '?limit=1000'}`),
         list<Cost>(`/cost-records/${q || '?limit=1000'}`),
         list<Cash>(`/cash-transactions/${q || '?limit=1000'}`),
+        getOne<CapitalSummary>(`/capital-injections/summary${sumQ}`),
       ]);
       setSales(s);
       setCosts(c);
       setCash(k);
+      setCapital(cap);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat');
     } finally {
@@ -194,6 +206,35 @@ export default function Keuangan() {
                 ))}
               </dl>
             </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-5 shadow">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold text-gray-900">🏦 Pemodalan (modal disetor)</h2>
+              <span className="font-bold text-green-700">
+                {fmtRp(capital?.total ?? 0)} · {capital?.count ?? 0}× setor
+              </span>
+            </div>
+            {!capital || capital.by_pemodal.length === 0 ? (
+              <p className="mt-2 text-sm text-gray-500">
+                Belum ada setoran modal pada periode ini. Catat di menu Pemodalan.
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y text-sm">
+                {capital.by_pemodal.map((p) => (
+                  <li key={p.pemodal} className="flex items-center justify-between py-2">
+                    <span className="text-gray-700">
+                      {p.pemodal} <span className="text-xs text-gray-400">· {p.count}× setor</span>
+                    </span>
+                    <span className="font-medium">{fmtRp(p.total)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-xs text-gray-500">
+              Setoran modal sudah termasuk kas masuk “Setoran modal” pada rincian pemasukan di atas
+              (tidak dihitung dua kali).
+            </p>
           </div>
 
           <div className="rounded-2xl bg-white p-5 shadow">

@@ -6,9 +6,12 @@ import 'package:intl/intl.dart';
 import '../providers/egg_sale_provider.dart';
 import '../providers/cost_record_provider.dart';
 import '../providers/cash_transaction_provider.dart';
+import '../providers/capital_injection_provider.dart';
 import '../models/cost_record.dart';
+import '../models/capital_injection.dart';
 import '../services/sync_service.dart';
 import 'cash_transaction_screen.dart';
+import 'capital_injection_screen.dart';
 
 /// Keuangan — neraca arus kas.
 ///
@@ -34,6 +37,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       ref.read(eggSaleProvider.notifier).fetchSales(),
       ref.read(costRecordProvider.notifier).fetchRecords(),
       ref.read(cashTransactionProvider.notifier).fetchTransactions(),
+      ref.read(capitalInjectionProvider.notifier).fetchInjections(),
     ]);
     ref.invalidate(pendingCountProvider);
   }
@@ -62,6 +66,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         .watch(cashTransactionProvider.select((s) => s.transactions))
         .where((e) => _inPeriod(e.date, start))
         .toList();
+    final capital = ref
+        .watch(capitalInjectionProvider.select((s) => s.injections))
+        .where((e) => _inPeriod(e.date, start))
+        .toList();
 
     final incomeEgg =
         sales.fold<double>(0, (sum, e) => sum + e.totalPrice);
@@ -82,6 +90,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       appBar: AppBar(
         title: const Text('Keuangan'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.savings),
+            tooltip: 'Pemodalan',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                  builder: (_) => const CapitalInjectionScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.account_balance_wallet),
             tooltip: 'Transaksi Kas',
@@ -142,6 +158,11 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 },
                 formatter: formatter,
               ),
+              const SizedBox(height: 12),
+              _CapitalCard(
+                items: capital,
+                formatter: formatter,
+              ),
               const SizedBox(height: 24),
               _RecentCashFlow(
                   sales: sales, costs: costs, cash: cash),
@@ -179,6 +200,83 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       map[label] = (map[label] ?? 0) + (e.amount as num).toDouble();
     }
     return map;
+  }
+}
+
+class _CapitalCard extends StatelessWidget {
+  const _CapitalCard({required this.items, required this.formatter});
+
+  final List<CapitalInjection> items;
+  final NumberFormat formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = <String, double>{};
+    final counts = <String, int>{};
+    for (final e in items) {
+      totals[e.pemodal] = (totals[e.pemodal] ?? 0) + e.amount;
+      counts[e.pemodal] = (counts[e.pemodal] ?? 0) + 1;
+    }
+    final names = totals.keys.toList()
+      ..sort((a, b) => totals[b]!.compareTo(totals[a]!));
+    final total = items.fold<double>(0, (sum, e) => sum + e.amount);
+
+    return Card(
+      child: Padding(
+        padding: ResponsiveInsets.all(context, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Pemodalan (Modal Disetor)',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Rp ${formatter.format(total)}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, color: Colors.green),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (names.isEmpty)
+              const Text('Belum ada setoran modal di periode ini',
+                  style: TextStyle(color: Colors.grey))
+            else
+              for (final name in names)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('$name (${counts[name]}× setor)'),
+                      ),
+                      Text(
+                        'Rp ${formatter.format(totals[name])}',
+                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+            const SizedBox(height: 8),
+            Text(
+              'Setoran modal sudah termasuk dalam kas masuk di atas '
+              '(tidak dihitung dua kali).',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: Colors.grey[600]),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
