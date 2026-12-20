@@ -82,6 +82,7 @@ class CostRecordNotifier extends Notifier<CostRecordState> {
         'quantity_kg': r.quantityKg,
         'price_per_kg': r.pricePerKg,
         'notes': r.notes,
+        'evidence_path': r.evidencePath,
         'created_at': r.createdAt.toIso8601String(),
         'updated_at': r.updatedAt?.toIso8601String(),
       };
@@ -157,6 +158,51 @@ class CostRecordNotifier extends Notifier<CostRecordState> {
     }
     state = state.copyWith(records: list);
     return true;
+  }
+
+  /// Upload bukti belanja (gambar) untuk transaksi biaya. Butuh koneksi online.
+  /// Kembalikan evidence_path baru jika sukses, null jika gagal.
+  Future<String?> uploadEvidence(int id, String filePath) async {
+    try {
+      final response = await ApiService.uploadPhoto(
+          '$_endpoint$id/evidence', filePath,
+          field: 'evidence');
+      if (response.statusCode == 200) {
+        final updated = CostRecord.fromJson(jsonDecode(response.body));
+        final list = List<CostRecord>.from(state.records);
+        final index = list.indexWhere((r) => r.id == id);
+        if (index != -1) list[index] = updated;
+        state = state.copyWith(records: list);
+        final cached = await LocalStorageService.readList(_cacheKey);
+        final cacheIndex = cached.indexWhere((item) => item['id'] == id);
+        if (cacheIndex != -1) {
+          cached[cacheIndex] = _toCacheJson(updated);
+          await LocalStorageService.writeList(_cacheKey, cached);
+        }
+        return updated.evidencePath;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Hapus bukti belanja dari transaksi biaya (data biaya tetap ada).
+  Future<bool> deleteEvidence(int id) async {
+    try {
+      final response = await ApiService.delete('$_endpoint$id/evidence');
+      if (response.statusCode == 200) {
+        final updated = CostRecord.fromJson(jsonDecode(response.body));
+        final list = List<CostRecord>.from(state.records);
+        final index = list.indexWhere((r) => r.id == id);
+        if (index != -1) list[index] = updated;
+        state = state.copyWith(records: list);
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> deleteRecord(int id) async {

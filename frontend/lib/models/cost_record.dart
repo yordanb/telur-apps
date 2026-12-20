@@ -11,6 +11,8 @@ class CostRecord {
   final double? quantityKg;
   final double? pricePerKg;
   final String? notes;
+  /// Bukti belanja (gambar) relatif terhadap server, mis. 'uploads/cost_1_x.jpg'.
+  final String? evidencePath;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -26,6 +28,7 @@ class CostRecord {
     this.quantityKg,
     this.pricePerKg,
     this.notes,
+    this.evidencePath,
     required this.createdAt,
     this.updatedAt,
   });
@@ -43,6 +46,7 @@ class CostRecord {
       quantityKg: json['quantity_kg']?.toDouble(),
       pricePerKg: json['price_per_kg']?.toDouble(),
       notes: json['notes'],
+      evidencePath: json['evidence_path'],
       createdAt: DateTime.parse(json['created_at']),
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
     );

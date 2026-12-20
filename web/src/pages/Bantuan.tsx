@@ -66,6 +66,7 @@ const SECTIONS: Section[] = [
     points: [
       'Kategori pakan = pembelian: wajib jenis + kg + harga/kg; total OTOMATIS = kg × harga, sekaligus menambah stok.',
       'Kategori operasional: wajib subkategori (Perbaikan/Perawatan/Pembuatan kandang, Pembelian ayam DOC/pullet, Pembelian kandang & peralatan).',
+      'Setiap transaksi biaya bisa dilampiri gambar bukti belanja (JPG/PNG/WebP maks 5 MB) lewat form catat/ubah; di daftar ada tombol "🧾 Lihat bukti belanja" yang membuka pop-up gambar. Bukti bisa diganti/dihapus.',
       'Modal dari menu Pemodalan hanya uang MASUK. Pembelian ayam/kandang/peralatan dicatat di sini (kategori operasional) agar saldo Keuangan akurat — jangan hanya mengandalkan menu Pemodalan.',
       'Kategori obat/lainnya: deskripsi + jumlah rupiah.',
     ],

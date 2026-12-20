@@ -68,7 +68,7 @@ sehingga data hari-H tidak muncul).
 | `/chickens/{id}/photo` | Upload foto (multipart `photo`, ≤5MB, jpg/png/webp) | Disajikan di `/uploads/<file>` (bukan di bawah `/api`!) |
 | `/chicken-managements/` | Agregat ayam | Biasa, per-user |
 | `/feedings/` | Pemberian pakan | Validasi **stok**: `quantity ≤ sisa` (400 jika over). `GET /feedings/stock` → `{jenis: sisa_kg}` **global**, boleh semua role login |
-| `/cost-records/` | Biaya | Kategori: pakan/obat/operasional/lainnya. Jika `pakan`: wajib `feed_type`, `quantity_kg`, `price_per_kg`; `amount` = qty×harga. Jika operasional: `subcategory` (Perbaikan/Perawatan/Pembuatan kandang) |
+| `/cost-records/` | Biaya | Kategori: pakan/obat/operasional/lainnya. Jika `pakan`: wajib `feed_type`, `quantity_kg`, `price_per_kg`; `amount` = qty×harga. Jika operasional: `subcategory` (Perbaikan/Perawatan/Pembuatan kandang, Pembelian ayam (DOC/pullet), Pembelian kandang & peralatan). Bukti belanja (2026-12-20): `evidence_path`; `POST /{id}/evidence` multipart field **`evidence`** (jpg/png/webp ≤5MB, `evidence_path = uploads/cost_<id>_<uuid>.<ext>`), `DELETE /{id}/evidence` hapus bukti saja (ganti bukti/hapus biaya ikut menghapus file lama). Hak: lihat sesuai `can_view_all_data`, tulis/unggah = `require_editor` |
 | `/egg-sales/` | Penjualan | `unit` butir/kg; `total_price` **dihitung server** |
 | `/cash-transactions/` | Kas manual | `direction` masuk/keluar; `amount` > 0 (server menolak ≤0) |
 | `/capital-injections/` | Pemodalan (2026-12-20) | Catatan modal: `pemodal` (wajib, di-trim), `amount` > 0, `date` = kapan disetor, `notes`, `evidence_path` (bukti transfer). **Setiap setoran otomatis membuat** kas masuk `cash_transactions` (kategori `Setoran modal`, deskripsi `Setoran modal dari <pemodal>`, `user_id` = pencatat, tanggal & nominal sama) dan menautkan `cash_transaction_id`. Ubah → kas tertaut ikut diubah; hapus → kas tertaut + file bukti ikut dihapus. Jika kas dihapus dari `/cash-transactions/`, tautan dilepas (`null`) dan catatan modal tetap ada. `GET /summary?start_date&end_date` → `{total, count, by_pemodal:[{pemodal,total,count}]}` (tanpa paginasi). Bukti: `POST /{id}/evidence` multipart field **`evidence`** (jpg/png/webp ≤5MB, `evidence_path = uploads/<file>`), `DELETE /{id}/evidence` menghapus bukti saja. Hak: lihat = `can_view_all_data` (admin/investor semua, pegawai miliknya); tulis = `require_editor` |
@@ -95,7 +95,9 @@ dibuat via `create_all`, tanpa migrasi DDL),
 `activity_logs` (audit: user, aksi, detail, IP, waktu; dibuat via
 `create_all`, tanpa migrasi DDL).
 Kolom tambah manual (pola `ADD COLUMN IF NOT EXISTS` di `main.py`):
-`cost_records.subcategory`, kolom pakan di biaya, `users.theme_color`
+`cost_records.subcategory`, kolom pakan di biaya, `cost_records.evidence_path`
+(bukti belanja), `capital_injections.evidence_path` (bukti transfer),
+`users.theme_color`
 (oranye/hijau/biru, default oranye — tema per-profil meniru Android).
 Enum: `userrole` (admin/pegawai/investor), `saleunit`, `cashdirection`.
 
@@ -240,3 +242,11 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   belanja modal (pembelian ayam/kandang) tercatat sebagai pengeluaran di
   Keuangan. Modal di menu Pemodalan hanya uang masuk. Hanya perubahan web +
   Android (tanpa perubahan backend).
+- Biaya bukti belanja (2026-12-20): setiap transaksi biaya bisa dilampiri gambar
+  bukti belanja (JPG/PNG/WebP ≤5MB) via `POST/DELETE /api/cost-records/{id}/evidence`
+  (kolom `cost_records.evidence_path`, migrasi otomatis di `main.py`). Web Biaya:
+  input bukti di form catat/ubah + tombol "🧾 Lihat bukti belanja" (pop-up).
+  Android: menu kartu "Unggah/ganti bukti", "Hapus bukti", tombol "Lihat bukti
+  belanja" (pop-up zoom). Diuji smoke test sqlite (upload/ganti/validasi/403/
+  hapus bukti/hapus biaya menghapus file) + `npm run build` + `flutter analyze`.
+  **Deploy perlu backend + web + APK baru.**

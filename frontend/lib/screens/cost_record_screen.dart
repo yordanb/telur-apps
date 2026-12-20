@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../widgets/responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../providers/cost_record_provider.dart';
+import '../services/api_service.dart';
 import '../services/sync_service.dart';
 import '../widgets/offline_chip.dart';
 import '../providers/auth_provider.dart';
@@ -116,6 +118,28 @@ class CostRecordScreen extends ConsumerWidget {
                   PopupMenuButton(
                     itemBuilder: (context) => [
                       const PopupMenuItem(
+                        value: 'evidence',
+                        child: Row(
+                          children: [
+                            Icon(Icons.receipt_long),
+                            SizedBox(width: 8),
+                            Text('Unggah/ganti bukti'),
+                          ],
+                        ),
+                      ),
+                      if ((record.evidencePath ?? '').isNotEmpty)
+                        const PopupMenuItem(
+                          value: 'delete_evidence',
+                          child: Row(
+                            children: [
+                              Icon(Icons.hide_image, color: Colors.red),
+                              SizedBox(width: 8),
+                              Text('Hapus bukti',
+                                  style: TextStyle(color: Colors.red)),
+                            ],
+                          ),
+                        ),
+                      const PopupMenuItem(
                         value: 'edit',
                         child: Row(
                           children: [
@@ -137,7 +161,11 @@ class CostRecordScreen extends ConsumerWidget {
                       ),
                     ],
                     onSelected: (value) {
-                      if (value == 'edit') {
+                      if (value == 'evidence') {
+                        _pickEvidence(context, ref, record);
+                      } else if (value == 'delete_evidence') {
+                        _deleteEvidence(context, ref, record);
+                      } else if (value == 'edit') {
                         _showEditDialog(context, ref, record);
                       } else if (value == 'delete') {
                         _showDeleteDialog(context, ref, record);
@@ -214,6 +242,163 @@ class CostRecordScreen extends ConsumerWidget {
                 ),
               ),
             ],
+            if ((record.evidencePath ?? '').isNotEmpty &&
+                !SyncService.isTempId(record.id)) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => _showEvidenceDialog(context, record),
+                  icon: const Icon(Icons.receipt_long, size: 18),
+                  label: const Text('Lihat bukti belanja'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Pilih gambar bukti belanja (kamera/galeri) lalu unggah ke server.
+  Future<void> _pickEvidence(
+      BuildContext context, WidgetRef ref, CostRecord record) async {
+    if (SyncService.isTempId(record.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sinkronkan data dulu sebelum menambah bukti'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Ambil foto (kamera)'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Pilih dari galeri'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !context.mounted) return;
+
+    final file =
+        await ImagePicker().pickImage(source: source, maxWidth: 1280);
+    if (file == null || !context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('Mengunggah bukti belanja...'),
+          duration: Duration(seconds: 20)),
+    );
+    final path = await ref
+        .read(costRecordProvider.notifier)
+        .uploadEvidence(record.id, file.path);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(path != null
+              ? 'Bukti belanja berhasil disimpan'
+              : 'Gagal mengunggah bukti. Periksa koneksi.'),
+          backgroundColor: path != null ? Colors.green : Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteEvidence(
+      BuildContext context, WidgetRef ref, CostRecord record) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Bukti Belanja'),
+        content: const Text(
+            'Hapus gambar bukti belanja? Data biaya tetap tersimpan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final success = await ref
+        .read(costRecordProvider.notifier)
+        .deleteEvidence(record.id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(success
+              ? 'Bukti belanja dihapus'
+              : 'Gagal menghapus bukti. Periksa koneksi.'),
+          backgroundColor: success ? Colors.green : Colors.red,
+        ),
+      );
+    }
+  }
+
+  /// Pop-up gambar bukti belanja (ukuran penuh, bisa di-zoom).
+  void _showEvidenceDialog(BuildContext context, CostRecord record) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Bukti belanja — ${record.description}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(dialogContext),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 4,
+                child: Image.network(
+                  ApiService.photoUrl(record.evidencePath),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Gambar bukti tidak bisa dimuat',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
           ],
         ),
       ),

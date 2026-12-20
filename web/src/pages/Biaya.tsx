@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import {
   COST_CATEGORIES, OP_SUBCATEGORIES, canWrite, checkRequired, createOne, deleteOne,
-  fromLocalInput, nowLocalInput, toLocalInput, updateOne,
+  fileUrl, fromLocalInput, getOne, nowLocalInput, toLocalInput, updateOne, uploadPhoto,
 } from '../lib/crud';
 import { fmtDate, fmtRp, toISODate } from '../lib/api';
 import { useList } from '../hooks/useList';
@@ -19,6 +19,7 @@ interface Cost {
   quantity_kg?: number | null;
   price_per_kg?: number | null;
   notes?: string | null;
+  evidence_path?: string | null;
 }
 
 const emptyForm = () => ({
@@ -48,11 +49,22 @@ export default function Biaya() {
   const [form, setForm] = useState(emptyForm());
   const [formErr, setFormErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const [removeEvidence, setRemoveEvidence] = useState(false);
+  const [preview, setPreview] = useState<Cost | null>(null);
+  const [previewBroken, setPreviewBroken] = useState(false);
+
+  function openPreview(c: Cost) {
+    setPreviewBroken(false);
+    setPreview(c);
+  }
 
   function openCreate() {
     setEditing(null);
     setForm(emptyForm());
     setFormErr(null);
+    setEvidenceFile(null);
+    setRemoveEvidence(false);
     setShowForm(true);
   }
 
@@ -68,6 +80,8 @@ export default function Biaya() {
       notes: c.notes ?? '',
     });
     setFormErr(null);
+    setEvidenceFile(null);
+    setRemoveEvidence(false);
     setShowForm(true);
   }
 
@@ -113,8 +127,38 @@ export default function Biaya() {
         price_per_kg: isPakan ? Number(form.price_per_kg) || 0 : null,
         notes: form.notes || null,
       };
-      if (editing) await updateOne(`/cost-records/${editing.id}`, body);
-      else await createOne('/cost-records/', body);
+      let savedId = editing?.id;
+      if (editing) {
+        await updateOne(`/cost-records/${editing.id}`, body);
+      } else {
+        const created = await createOne<Cost>('/cost-records/', body);
+        savedId = created.id;
+      }
+
+      // Bukti belanja diproses setelah data tersimpan (butuh id transaksi).
+      if (savedId) {
+        try {
+          if (evidenceFile) {
+            await uploadPhoto(`/cost-records/${savedId}/evidence`, evidenceFile, 'evidence');
+          } else if (editing && removeEvidence) {
+            await deleteOne(`/cost-records/${savedId}/evidence`);
+          }
+        } catch (e) {
+          // Data sudah tersimpan: jangan ulangi create (bisa dobel).
+          if (!editing) {
+            const createdRow = await getOne<Cost>(`/cost-records/${savedId}`).catch(() => null);
+            if (createdRow) setEditing(createdRow);
+          }
+          await reload();
+          setFormErr(
+            `Data tersimpan, tetapi bukti gagal diproses: ${
+              e instanceof Error ? e.message : 'gagal mengunggah'
+            }`,
+          );
+          return;
+        }
+      }
+
       setShowForm(false);
       await reload();
     } catch (e) {
@@ -180,10 +224,17 @@ export default function Biaya() {
                 </p>
                 <p className="text-sm font-bold text-gray-900">{fmtRp(c.amount)}</p>
               </div>
-              {writable && (
-                <div className="flex gap-2">
-                  <Btn onClick={() => openEdit(c)}>Ubah</Btn>
-                  <Btn kind="danger" onClick={() => void onDelete(c)}>Hapus</Btn>
+              {(writable || c.evidence_path) && (
+                <div className="flex flex-wrap gap-2">
+                  {c.evidence_path && (
+                    <Btn onClick={() => openPreview(c)}>🧾 Lihat bukti belanja</Btn>
+                  )}
+                  {writable && (
+                    <>
+                      <Btn onClick={() => openEdit(c)}>Ubah</Btn>
+                      <Btn kind="danger" onClick={() => void onDelete(c)}>Hapus</Btn>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -241,9 +292,94 @@ export default function Biaya() {
             <Field label="Catatan (opsional)">
               <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputCls} />
             </Field>
+            <Field label="Bukti belanja — gambar, opsional (JPG/PNG/WebP, maks 5 MB)">
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  e.target.value = '';
+                  setEvidenceFile(f);
+                  if (f) setRemoveEvidence(false);
+                }}
+                className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-brand-700"
+              />
+            </Field>
+            {evidenceFile ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
+                <span className="truncate">
+                  {evidenceFile.name} · {(evidenceFile.size / 1024 / 1024).toFixed(2)} MB
+                </span>
+                <button type="button" className="font-semibold text-red-600" onClick={() => setEvidenceFile(null)}>
+                  Batal
+                </button>
+              </div>
+            ) : editing?.evidence_path && !removeEvidence ? (
+              <div className="space-y-2">
+                <img
+                  src={fileUrl(editing.evidence_path)!}
+                  alt="Bukti belanja"
+                  className="max-h-44 rounded-lg border object-contain"
+                />
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">Bukti belanja tersimpan</span>
+                  <button type="button" className="font-semibold text-red-600" onClick={() => setRemoveEvidence(true)}>
+                    Hapus bukti
+                  </button>
+                </div>
+              </div>
+            ) : editing?.evidence_path && removeEvidence ? (
+              <div className="flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                <span>Bukti akan dihapus saat disimpan</span>
+                <button type="button" className="font-semibold" onClick={() => setRemoveEvidence(false)}>
+                  Urungkan
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500">
+                Belum ada bukti belanja. Pilih gambar (foto nota/struk/barang yang dibeli).
+              </p>
+            )}
             <Btn kind="primary" className="w-full" disabled={saving} onClick={() => void onSave()}>
               {saving ? 'Menyimpan…' : 'Simpan'}
             </Btn>
+          </div>
+        </Modal>
+      )}
+
+      {preview && preview.evidence_path && (
+        <Modal
+          title={`🧾 Bukti belanja — ${preview.description}`}
+          onClose={() => { setPreview(null); setPreviewBroken(false); }}
+        >
+          <div className="space-y-3">
+            <p className="text-xs text-gray-600">
+              {fmtDate(preview.date)} · <b className="text-red-600">−{fmtRp(preview.amount)}</b>
+              {preview.category ? ` · ${preview.category}` : ''}
+            </p>
+            {previewBroken ? (
+              <p className="rounded-lg bg-red-50 px-3 py-4 text-center text-sm text-red-600">
+                Gambar bukti tidak bisa dimuat. Coba buka di tab baru di bawah.
+              </p>
+            ) : (
+              <img
+                src={fileUrl(preview.evidence_path)!}
+                alt={`Bukti belanja ${preview.description}`}
+                className="mx-auto max-h-[70vh] w-auto max-w-full rounded-lg border object-contain"
+                onError={() => setPreviewBroken(true)}
+              />
+            )}
+            <div className="flex items-center justify-between gap-2">
+              <a
+                href={fileUrl(preview.evidence_path)!}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-medium text-brand-700 underline"
+              >
+                Buka di tab baru
+              </a>
+              <Btn onClick={() => { setPreview(null); setPreviewBroken(false); }}>Tutup</Btn>
+            </div>
           </div>
         </Modal>
       )}

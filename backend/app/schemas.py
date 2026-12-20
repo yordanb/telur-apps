@@ -225,6 +225,7 @@ class CostRecordUpdate(BaseModel):
 class CostRecordResponse(CostRecordBase):
     id: int
     user_id: int
+    evidence_path: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 

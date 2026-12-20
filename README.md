@@ -9,7 +9,7 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Register Ayam**: identitas per ekor (kode unik, nama, jenis, status) + **foto profil**
 - **Produktivitas Ayam**: telur/ekor/hari, laying rate %, peringkat teratas/terbawah
 - **Pemberian Pakan (Feeding)**: catat pakan yang diberikan + **stok sisa per jenis pakan** (dibatasi stok, tidak bisa over)
-- **Biaya**: pakan (otomatis tercatat saat beli, lengkap dengan kg & harga/kg), obat-obatan, operasional + subkategori kandang, lain-lain
+- **Biaya**: pakan (otomatis tercatat saat beli, lengkap dengan kg & harga/kg), obat-obatan, operasional + subkategori kandang/pembelian ayam, lain-lain, **dengan bukti belanja (gambar)** per transaksi
 - **Penjualan Telur**: per butir / per kg, total dihitung server
 - **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode
@@ -138,6 +138,7 @@ bersama); hapus ayam hanya pemilik/admin.
 | CRUD | `/api/chickens/` | Register ayam; `POST /{id}/photo` upload foto |
 | CRUD | `/api/feedings/` | Pemberian pakan (validasi stok); `GET /feedings/stock` sisa global |
 | CRUD | `/api/cost-records/` | Biaya; kategori pakan wajib `feed_type`+kg+harga |
+| POST/DELETE | `/api/cost-records/{id}/evidence` | Upload/hapus gambar bukti belanja (field `evidence`, ≤5MB, jpg/png/webp) |
 | CRUD | `/api/egg-sales/` | Penjualan; `total_price` dihitung server |
 | CRUD | `/api/cash-transactions/` | Kas masuk/keluar manual |
 | CRUD | `/api/capital-injections/` | Pemodalan: `pemodal`, `amount`, `date`, `notes`; otomatis buat kas masuk "Setoran modal" |

@@ -89,8 +89,10 @@ class ApiService {
   }
 
   /// Upload satu file foto (multipart) ke endpoint, mis. '/chickens/1/photo'.
+  /// [field] nama field form (default 'photo'; bukti belanja memakai 'evidence').
   static Future<http.Response> uploadPhoto(
-      String endpoint, String filePath) async {
+      String endpoint, String filePath,
+      {String field = 'photo'}) async {
     final token = await getToken();
     final request = http.MultipartRequest(
       'POST',
@@ -99,7 +101,7 @@ class ApiService {
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }
-    request.files.add(await http.MultipartFile.fromPath('photo', filePath));
+    request.files.add(await http.MultipartFile.fromPath(field, filePath));
     final streamed = await request.send().timeout(requestTimeout);
     return http.Response.fromStream(streamed);
   }

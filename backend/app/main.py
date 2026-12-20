@@ -161,6 +161,23 @@ def _ensure_capital_evidence_column():
 
 _ensure_capital_evidence_column()
 
+
+def _ensure_cost_evidence_column():
+    """Kolom cost_records.evidence_path (bukti belanja gambar)."""
+    try:
+        with engine.connect() as conn:
+            conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+            conn.execute(text(
+                "ALTER TABLE cost_records "
+                "ADD COLUMN IF NOT EXISTS evidence_path VARCHAR(255)"
+            ))
+    except Exception:
+        # Tabel belum ada — akan dibuat lengkap oleh create_all
+        pass
+
+
+_ensure_cost_evidence_column()
+
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
