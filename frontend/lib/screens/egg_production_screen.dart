@@ -527,9 +527,13 @@ class _DetailRow {
   int? chickenId;
   final TextEditingController eggsController;
 
-  _DetailRow({this.chickenId, int eggs = 0})
-      : eggsController =
-            TextEditingController(text: eggs > 0 ? eggs.toString() : '');
+  // Baris baru (tanpa nilai awal) default "Butir" = 1 agar cepat diisi;
+  // rincian lama tetap memakai nilai dari server.
+  _DetailRow({this.chickenId, int? eggs})
+      : eggsController = TextEditingController(
+            text: eggs == null
+                ? '1'
+                : (eggs > 0 ? eggs.toString() : ''));
 }
 
 class _DetailsEditorState extends State<_DetailsEditor> {
