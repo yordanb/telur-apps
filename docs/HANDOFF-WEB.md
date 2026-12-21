@@ -275,3 +275,8 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   menu Data, ikon Pemodalan di Keuangan, dan kartu Pemodalan di Keuangan hanya
   dirender untuk admin/investor. Pegawai tidak lagi melihat menu/kartu Pemodalan.
   **Deploy web + APK baru** (tanpa perubahan backend).
+- Perbaikan tooltip grafik Keuangan (2026-12-22): label tooltip batang
+  "Arus masuk vs keluar" sebelumnya selalu "Keluar" karena formatter membandingkan
+  `name` dengan `'masuk'` (huruf kecil), padahal `name` batang = `'Masuk'/'Keluar'`.
+  Kini perbandingan case-insensitive → batang hijau "Masuk", merah "Keluar".
+  **Deploy web saja.**

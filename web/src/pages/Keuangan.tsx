@@ -223,7 +223,12 @@ export default function Keuangan() {
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="t" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                     <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}rb` : `${v}`)} />
-                    <Tooltip formatter={(v, name) => [fmtRp(Number(v)), name === 'masuk' ? 'Masuk' : 'Keluar']} />
+                    <Tooltip
+                      formatter={(v, name) => [
+                        fmtRp(Number(v)),
+                        String(name).toLowerCase() === 'masuk' ? 'Masuk' : 'Keluar',
+                      ]}
+                    />
                     <Legend />
                     <Bar dataKey="masuk" name="Masuk" fill="#16a34a" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="keluar" name="Keluar" fill="#dc2626" radius={[4, 4, 0, 0]} />
