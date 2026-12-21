@@ -21,7 +21,8 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
   rincian per kategori, kartu Pemodalan, arus terakhir
 - **Transaksi Kas**: pemasukan lain (ayam afkir, setoran modal, lain-lain) & pengeluaran lain
 - **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor,
-  catatan opsional, dan **bukti transfer (gambar)**. Setiap setoran **otomatis tercatat
+  catatan opsional, dan **bukti transfer (gambar)**. **Hanya admin** yang boleh mencatat/
+  mengubah/menghapus; pegawai & investor hanya membaca. Setiap setoran **otomatis tercatat
   sebagai kas masuk kategori “Setoran modal”** (ubah/hapus di Pemodalan ikut menyinkronkan
   kas; jika kas dihapus manual dari menu Kas, catatan modal tetap ada dengan penanda
   “kas terpisah”). Tersedia total, jumlah setoran, jumlah pemodal, dan **rekap per pemodal**
@@ -178,6 +179,7 @@ Login memakai `POST {VITE_API_URL}/auth/login` (form-urlencoded), JWT di
 |---|---|---|---|
 | Lihat semua data | ✅ | ❌ (milik sendiri) | ✅ |
 | Input/edit/hapus data | ✅ | ✅ milik sendiri | ❌ read-only |
+| Catat/ubah/hapus **Pemodalan** | ✅ | ❌ (baca miliknya) | ❌ (baca semua) |
 | Manajemen user & log aktivitas | ✅ | ❌ | ❌ |
 | Ringkasan saldo kas perusahaan | ✅ | ✅ (read-only, tanpa rincian) | ✅ |
 
@@ -209,9 +211,9 @@ Pengecualian & catatan:
 | CRUD | `/api/egg-sales/` | Penjualan; `total_price` dihitung server |
 | GET | `/api/cash-transactions/company-summary` | Ringkasan saldo kas perusahaan: `{balance, income, expense, income_egg, income_cash, expense_cost, expense_cash}` — semua role login, read-only, tanpa rincian |
 | CRUD | `/api/cash-transactions/` | Kas masuk/keluar manual; hapus kas melepas tautan pemodalan |
-| CRUD | `/api/capital-injections/` | Pemodalan: `pemodal`, `amount` (>0), `date`, `notes`; otomatis buat kas masuk “Setoran modal” (ubah/hapus ikut sinkron); filter `pemodal`, `start_date`, `end_date` |
+| CRUD | `/api/capital-injections/` | Pemodalan (**tulis khusus admin**): `pemodal`, `amount` (>0), `date`, `notes`; otomatis buat kas masuk “Setoran modal” (ubah/hapus ikut sinkron); filter `pemodal`, `start_date`, `end_date` |
 | GET | `/api/capital-injections/summary` | `{total, count, by_pemodal:[{pemodal,total,count}]}` (filter `start_date`/`end_date`) |
-| POST/DELETE | `/api/capital-injections/{id}/evidence` | Upload/hapus gambar bukti transfer (field `evidence`, ≤5MB, jpg/png/webp; disajikan di `/uploads/`); hapus catatan ikut menghapus file |
+| POST/DELETE | `/api/capital-injections/{id}/evidence` | Upload/hapus gambar bukti transfer (**admin only**; field `evidence`, ≤5MB, jpg/png/webp; disajikan di `/uploads/`); hapus catatan ikut menghapus file |
 | GET | `/api/statistics/daily`, `/monthly` | Agregat produksi, biaya, pendapatan, kas |
 | CRUD | `/api/users/` | Admin only |
 | GET | `/uploads/<file>` | File statis: foto ayam, bukti transfer, bukti belanja |

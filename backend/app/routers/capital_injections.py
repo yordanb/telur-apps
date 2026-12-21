@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import os
 import uuid
 from app.database import get_db
-from app.auth import get_current_active_user, require_editor, can_view_all_data
+from app.auth import get_current_active_user, require_admin, can_view_all_data
 from app.models import User, CashTransaction, CashDirection, CapitalInjection
 from app.schemas import (
     CapitalInjectionCreate,
@@ -91,7 +91,7 @@ def _scoped_query(db: Session, current_user: User, start_date, end_date):
 @router.post("/", response_model=CapitalInjectionResponse)
 def create_capital_injection(
     ci: CapitalInjectionCreate,
-    current_user: User = Depends(require_editor),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     pemodal = _validate(ci.pemodal, ci.amount)
@@ -197,7 +197,7 @@ def get_capital_injection(
 def update_capital_injection(
     ci_id: int,
     ci_update: CapitalInjectionUpdate,
-    current_user: User = Depends(require_editor),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     ci = db.query(CapitalInjection).filter(CapitalInjection.id == ci_id).first()
@@ -240,7 +240,7 @@ def update_capital_injection(
 @router.delete("/{ci_id}")
 def delete_capital_injection(
     ci_id: int,
-    current_user: User = Depends(require_editor),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     ci = db.query(CapitalInjection).filter(CapitalInjection.id == ci_id).first()
@@ -269,7 +269,7 @@ def delete_capital_injection(
 async def upload_capital_evidence(
     ci_id: int,
     evidence: UploadFile = File(...),
-    current_user: User = Depends(require_editor),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Unggah gambar bukti transfer (JPG/PNG/WebP, ≤5MB) untuk catatan modal."""
@@ -311,7 +311,7 @@ async def upload_capital_evidence(
 @router.delete("/{ci_id}/evidence", response_model=CapitalInjectionResponse)
 def delete_capital_evidence(
     ci_id: int,
-    current_user: User = Depends(require_editor),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Hapus gambar bukti transfer dari catatan modal (data tetap ada)."""

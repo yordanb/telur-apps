@@ -94,8 +94,9 @@ const SECTIONS: Section[] = [
   {
     icon: '🏦', title: 'Pemodalan',
     desc: 'Catatan modal: siapa pemodal, jumlah & tanggal setor',
-    roles: 'Tulis: admin + pegawai. Investor baca saja.',
+    roles: 'Tulis: admin saja. Pegawai lihat miliknya, investor baca semua.',
     points: [
+      'Hanya ADMIN yang boleh mencatat, mengubah, menghapus, dan mengunggah bukti transfer; pegawai & investor hanya membaca.',
       'Catat siapa pemodal, jumlah modal disetor (Rp), kapan disetor, dan catatan opsional.',
       'Setiap setoran OTOMATIS membuat kas masuk kategori "Setoran modal" → ikut saldo Keuangan, tidak perlu input dua kali.',
       'Ubah/hapus catatan di sini ikut mengubah/menghapus kas masuk yang tertaut (tidak dobel).',

@@ -25,8 +25,9 @@ class _CapitalInjectionScreenState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(capitalInjectionProvider);
+    // Pemodalan hanya boleh dicatat/diubah/dihapus oleh admin.
     final canEdit =
-        ref.watch(authProvider.select((s) => s.user?.canEdit ?? true));
+        ref.watch(authProvider.select((s) => s.user?.isAdmin ?? false));
 
     return Scaffold(
       appBar: AppBar(
@@ -78,8 +79,12 @@ class _CapitalInjectionScreenState
       padding: ResponsiveInsets.all(context, 16),
       children: [
         Text(
-          'Catat siapa pemodal, jumlah modal disetor, dan kapan disetor. '
-          'Setiap setoran otomatis masuk Kas sebagai pemasukan "Setoran modal".',
+          canEdit
+              ? 'Catat siapa pemodal, jumlah modal disetor, dan kapan disetor. '
+                  'Setiap setoran otomatis masuk Kas sebagai pemasukan "Setoran modal".'
+              : 'Hanya admin yang dapat mencatat atau mengubah pemodalan. '
+                  'Anda tetap bisa melihat daftar setoran, rekap per pemodal, '
+                  'dan bukti transfer.',
           style: Theme.of(context)
               .textTheme
               .bodySmall

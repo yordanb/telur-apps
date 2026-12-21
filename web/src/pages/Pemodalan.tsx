@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import {
-  canWrite, checkRequired, createOne, deleteOne, fileUrl, fromLocalInput, getOne,
-  nowLocalInput, toLocalInput, updateOne, uploadPhoto,
+  checkRequired, createOne, deleteOne, fileUrl, fromLocalInput, getOne,
+  isAdmin, nowLocalInput, toLocalInput, updateOne, uploadPhoto,
 } from '../lib/crud';
 import { fmtDate, fmtRp } from '../lib/api';
 import { useList } from '../hooks/useList';
@@ -36,7 +36,8 @@ const emptyForm = () => ({
 
 export default function Pemodalan() {
   const { user } = useAuth();
-  const writable = canWrite(user);
+  // Pemodalan hanya boleh dicatat/diubah/dihapus oleh admin; role lain read-only.
+  const writable = isAdmin(user);
 
   // Default: semua periode (setoran modal jarang, jangan disembunyikan).
   const [start, setStart] = useState('');
@@ -184,10 +185,20 @@ export default function Pemodalan() {
       />
 
       <div className="rounded-2xl bg-brand-100 p-4 text-sm text-brand-800">
-        Catat <b>siapa pemodal</b>, <b>jumlah modal disetor</b>, dan <b>kapan disetor</b>.
-        Setiap setoran otomatis masuk Kas sebagai pemasukan <b>“Setoran modal”</b>,
-        jadi saldo Keuangan langsung ikut — ubah/hapus di sini ikut menyesuaikan kas.
-        Lampirkan juga <b>gambar bukti transfer</b> (JPG/PNG/WebP, maks 5 MB) saat mencatat atau mengubah.
+        {writable ? (
+          <>
+            Catat <b>siapa pemodal</b>, <b>jumlah modal disetor</b>, dan <b>kapan disetor</b>.
+            Setiap setoran otomatis masuk Kas sebagai pemasukan <b>“Setoran modal”</b>,
+            jadi saldo Keuangan langsung ikut — ubah/hapus di sini ikut menyesuaikan kas.
+            Lampirkan juga <b>gambar bukti transfer</b> (JPG/PNG/WebP, maks 5 MB) saat mencatat atau mengubah.
+          </>
+        ) : (
+          <>
+            Hanya <b>admin</b> yang dapat mencatat atau mengubah pemodalan. Anda tetap bisa
+            melihat daftar setoran, rekap per pemodal, dan <b>bukti transfer</b> (tombol
+            “Lihat bukti setor”).
+          </>
+        )}
       </div>
 
       <FilterBar>
