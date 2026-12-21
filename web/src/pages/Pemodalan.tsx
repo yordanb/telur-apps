@@ -36,7 +36,7 @@ const emptyForm = () => ({
 
 export default function Pemodalan() {
   const { user } = useAuth();
-  // Pemodalan hanya boleh dicatat/diubah/dihapus oleh admin; role lain read-only.
+  // Tulis hanya admin; menu sendiri hanya tampil untuk admin & investor.
   const writable = isAdmin(user);
 
   // Default: semua periode (setoran modal jarang, jangan disembunyikan).
@@ -175,6 +175,18 @@ export default function Pemodalan() {
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Gagal menghapus');
     }
+  }
+
+  // Menu Pemodalan tidak tersedia untuk pegawai (juga saat URL dibuka langsung).
+  if (user?.role === 'pegawai') {
+    return (
+      <div className="rounded-2xl bg-white p-8 text-center shadow">
+        <p className="text-lg font-semibold">🔒 Khusus admin & investor</p>
+        <p className="mt-1 text-sm text-gray-500">
+          Menu Pemodalan tidak tersedia untuk role pegawai.
+        </p>
+      </div>
+    );
   }
 
   return (

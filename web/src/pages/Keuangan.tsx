@@ -255,6 +255,7 @@ export default function Keuangan() {
             </div>
           </div>
 
+          {!isPegawai && (
           <div className="rounded-2xl bg-white p-5 shadow">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold text-gray-900">🏦 Pemodalan (modal disetor)</h2>
@@ -283,6 +284,7 @@ export default function Keuangan() {
               (tidak dihitung dua kali).
             </p>
           </div>
+          )}
 
           <div className="rounded-2xl bg-white p-5 shadow">
             <h2 className="font-semibold text-gray-900">Arus terakhir</h2>

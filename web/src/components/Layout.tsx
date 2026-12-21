@@ -9,6 +9,8 @@ interface NavItem {
   label: string;
   icon: string;
   adminOnly?: boolean;
+  /** Batasi menu ke role tertentu (selain itu disembunyikan). */
+  roles?: Array<'admin' | 'pegawai' | 'investor'>;
 }
 
 // Menu meniru bottom-nav mobile (Beranda·Produksi·Data·Statistik·Pengaturan)
@@ -22,7 +24,8 @@ const NAV: NavItem[] = [
   { to: '/biaya', label: 'Biaya', icon: '🧾' },
   { to: '/penjualan', label: 'Penjualan', icon: '💰' },
   { to: '/kas', label: 'Kas', icon: '👛' },
-  { to: '/pemodalan', label: 'Pemodalan', icon: '🏦' },
+  // Pemodalan hanya untuk admin & investor (disembunyikan dari pegawai).
+  { to: '/pemodalan', label: 'Pemodalan', icon: '🏦', roles: ['admin', 'investor'] },
   { to: '/keuangan', label: 'Keuangan', icon: '💳' },
   { to: '/produktivitas', label: 'Produktivitas', icon: '🏆' },
   { to: '/pengguna', label: 'Pengguna', icon: '👥', adminOnly: true },
@@ -40,7 +43,11 @@ export default function Layout({ children }: { children: ReactNode }) {
     navigate('/login', { replace: true });
   }
 
-  const items = NAV.filter((n) => !n.adminOnly || user?.role === 'admin');
+  const items = NAV.filter(
+    (n) =>
+      (!n.adminOnly || user?.role === 'admin') &&
+      (!n.roles || (!!user && n.roles.includes(user.role))),
+  );
   // Mode mini (ikon saja) tersimpan per browser.
   const [mini, setMini] = useState(() => localStorage.getItem('endog_sidebar') === 'mini');
 

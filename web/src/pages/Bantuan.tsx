@@ -94,9 +94,10 @@ const SECTIONS: Section[] = [
   {
     icon: '🏦', title: 'Pemodalan',
     desc: 'Catatan modal: siapa pemodal, jumlah & tanggal setor',
-    roles: 'Tulis: admin saja. Pegawai lihat miliknya, investor baca semua.',
+    roles: 'Menu khusus admin & investor. Tulis: admin saja; investor baca semua. Pegawai tidak melihat menu ini.',
     points: [
-      'Hanya ADMIN yang boleh mencatat, mengubah, menghapus, dan mengunggah bukti transfer; pegawai & investor hanya membaca.',
+      'Menu Pemodalan hanya tampil untuk ADMIN dan INVESTOR; role pegawai tidak melihat menu maupun kartu Pemodalan di Keuangan.',
+      'Hanya ADMIN yang boleh mencatat, mengubah, menghapus, dan mengunggah bukti transfer; investor hanya membaca.',
       'Catat siapa pemodal, jumlah modal disetor (Rp), kapan disetor, dan catatan opsional.',
       'Setiap setoran OTOMATIS membuat kas masuk kategori "Setoran modal" → ikut saldo Keuangan, tidak perlu input dua kali.',
       'Ubah/hapus catatan di sini ikut mengubah/menghapus kas masuk yang tertaut (tidak dobel).',
@@ -111,7 +112,7 @@ const SECTIONS: Section[] = [
     points: [
       'Pemasukan = penjualan telur + kas masuk. Pengeluaran = SEMUA Biaya + kas keluar.',
       'Pilihan periode 7/30/90 hari atau Semua (periode panjang diagregat per bulan di grafik).',
-      'Kartu Pemodalan menampilkan total modal disetor + rekap per pemodal (sudah termasuk di kas masuk, tidak dihitung dua kali).',
+      'Kartu Pemodalan (khusus admin & investor) menampilkan total modal disetor + rekap per pemodal (sudah termasuk di kas masuk, tidak dihitung dua kali).',
       'Maksimal 1000 baris per sumber ditarik; cukup untuk skala saat ini.',
     ],
   },

@@ -123,14 +123,16 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       appBar: AppBar(
         title: const Text('Keuangan'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.savings),
-            tooltip: 'Pemodalan',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                  builder: (_) => const CapitalInjectionScreen()),
+          // Pemodalan hanya untuk admin & investor (disembunyikan dari pegawai).
+          if (!isPegawai)
+            IconButton(
+              icon: const Icon(Icons.savings),
+              tooltip: 'Pemodalan',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (_) => const CapitalInjectionScreen()),
+              ),
             ),
-          ),
           IconButton(
             icon: const Icon(Icons.account_balance_wallet),
             tooltip: 'Transaksi Kas',
@@ -274,11 +276,13 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 },
                 formatter: formatter,
               ),
-              const SizedBox(height: 12),
-              _CapitalCard(
-                items: capital,
-                formatter: formatter,
-              ),
+              if (!isPegawai) ...[
+                const SizedBox(height: 12),
+                _CapitalCard(
+                  items: capital,
+                  formatter: formatter,
+                ),
+              ],
               const SizedBox(height: 24),
               _RecentCashFlow(
                   sales: sales, costs: costs, cash: cash),

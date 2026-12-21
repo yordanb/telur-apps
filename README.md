@@ -18,11 +18,13 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Penjualan Telur**: per butir / per kg, total dihitung server
 - **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode,
-  rincian per kategori, kartu Pemodalan, arus terakhir
+  rincian per kategori, kartu Pemodalan (khusus admin & investor), arus terakhir
 - **Transaksi Kas**: pemasukan lain (ayam afkir, setoran modal, lain-lain) & pengeluaran lain
 - **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor,
-  catatan opsional, dan **bukti transfer (gambar)**. **Hanya admin** yang boleh mencatat/
-  mengubah/menghapus; pegawai & investor hanya membaca. Setiap setoran **otomatis tercatat
+  catatan opsional, dan **bukti transfer (gambar)**. **Menu hanya tampil untuk admin &
+  investor** (disembunyikan dari pegawai di web & Android; kartu Pemodalan di Keuangan
+  juga tidak tampil untuk pegawai). **Hanya admin** yang boleh mencatat/mengubah/menghapus;
+  investor hanya membaca. Setiap setoran **otomatis tercatat
   sebagai kas masuk kategori “Setoran modal”** (ubah/hapus di Pemodalan ikut menyinkronkan
   kas; jika kas dihapus manual dari menu Kas, catatan modal tetap ada dengan penanda
   “kas terpisah”). Tersedia total, jumlah setoran, jumlah pemodal, dan **rekap per pemodal**
@@ -179,16 +181,18 @@ Login memakai `POST {VITE_API_URL}/auth/login` (form-urlencoded), JWT di
 |---|---|---|---|
 | Lihat semua data | ✅ | ❌ (milik sendiri) | ✅ |
 | Input/edit/hapus data | ✅ | ✅ milik sendiri | ❌ read-only |
-| Catat/ubah/hapus **Pemodalan** | ✅ | ❌ (baca miliknya) | ❌ (baca semua) |
+| Lihat menu **Pemodalan** | ✅ | ❌ (disembunyikan) | ✅ |
+| Catat/ubah/hapus **Pemodalan** | ✅ | ❌ | ❌ |
 | Manajemen user & log aktivitas | ✅ | ❌ | ❌ |
 | Ringkasan saldo kas perusahaan | ✅ | ✅ (read-only, tanpa rincian) | ✅ |
 
 Pengecualian & catatan:
 - Register ayam & stok pakan terlihat semua role (**aset kandang bersama**); hapus ayam
   hanya pemilik/admin.
-- **Uang per-user**: data Biaya, Kas, Penjualan, Pemodalan, dan Keuangan difilter
-  `user_id` untuk pegawai. Pemodalan mencatat kas masuk otomatis dengan `user_id` =
-  pencatat. Investor read-only tetapi melihat semua data.
+- **Uang per-user**: data Biaya, Kas, Penjualan, dan Keuangan difilter `user_id` untuk
+  pegawai; investor read-only tetapi melihat semua data. Pemodalan hanya bisa diakses
+  admin & investor (pegawai tidak melihat menu/kartunya; API GET tetap memfilter milik
+  pegawai untuk catatan lama, API tulis khusus admin).
 - Khusus pegawai tersedia kartu **Saldo kas perusahaan** di halaman Keuangan (web &
   Android) yang mengambil ringkasan read-only tanpa rincian transaksi.
 
