@@ -112,18 +112,18 @@ export default function Keuangan() {
   const expense = expenseCost + expenseOther;
   const balance = income - expense;
 
-  // Pemisahan sumber dana (khusus admin & investor): operasional vs setoran modal.
-  // Pengeluaran dianggap dibayar lebih dulu dari dana operasional (penjualan telur +
-  // kas masuk selain setoran modal); kekurangannya baru ditutup dari setoran modal.
+  // Metode gap keuangan (khusus admin & investor):
+  // - Seluruh pengeluaran (semua Biaya + kas keluar) dianggap dibiayai dari modal.
+  // - Penjualan telur dicatat penuh sebagai pemasukan usaha, tidak dipakai menutup biaya.
+  // - Gap = modal disetor − penjualan telur terkumpul (positif = belum balik modal).
   const capitalRecorded = Math.max(0, capital?.total ?? 0);
-  const capitalIn = Math.min(capitalRecorded, incomeOther); // porsi kas masuk dari setoran modal
-  const opIncome = incomeEgg + (incomeOther - capitalIn);
-  const opUsed = Math.min(opIncome, expense);
-  const opBalance = opIncome - opUsed;
-  const opDeficit = Math.max(0, expense - opIncome);
-  const capitalUsed = Math.min(capitalIn, opDeficit);
-  const capitalBalance = capitalIn - capitalUsed;
-  const uncovered = opDeficit - capitalUsed; // defisit bila pengeluaran > seluruh dana masuk
+  const modal = Math.min(capitalRecorded, incomeOther); // porsi kas masuk dari setoran modal
+  const kasLain = incomeOther - modal; // kas masuk non-modal (mis. ayam afkir)
+  const sisaModal = modal - expense; // bisa negatif bila pengeluaran melebihi modal
+  const pemasukanUsaha = incomeEgg + kasLain;
+  const gap = modal - incomeEgg;
+  const rasioModal = modal > 0 ? (incomeEgg / modal) * 100 : null;
+  const modalTerpakaiPct = modal > 0 ? Math.min(100, (Math.min(expense, modal) / modal) * 100) : 0;
 
   const sumBy = (items: { category: string; amount: number }[]) => {
     const m = new Map<string, number>();
@@ -228,115 +228,156 @@ export default function Keuangan() {
           {!isPegawai && (
             <div className="rounded-2xl bg-white p-5 shadow">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-semibold text-gray-900">🧭 Sumber dana &amp; sisa saldo</h2>
+                <h2 className="font-semibold text-gray-900">🧭 Gap keuangan: modal vs penjualan telur</h2>
                 <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
-                  operasional vs setoran modal
+                  biaya dari modal · penjualan = pemasukan murni
                 </span>
               </div>
 
               <div className="mt-3 grid gap-3 md:grid-cols-2">
-                <div className="rounded-xl border border-green-200 bg-green-50/60 p-4">
-                  <p className="text-sm font-semibold text-green-800">🥚 Operasional (hasil usaha)</p>
-                  <dl className="mt-2 space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <dt>Penjualan telur</dt>
-                      <dd>{fmtRp(incomeEgg)}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt>Kas masuk lain (non-modal)</dt>
-                      <dd>{fmtRp(incomeOther - capitalIn)}</dd>
-                    </div>
-                    <div className="flex justify-between border-t border-green-200 pt-1 font-medium">
-                      <dt>Dana operasional</dt>
-                      <dd>{fmtRp(opIncome)}</dd>
-                    </div>
-                    <div className="flex justify-between text-gray-600">
-                      <dt>Terpakai untuk pengeluaran</dt>
-                      <dd>−{fmtRp(opUsed)}</dd>
-                    </div>
-                    <div className="flex justify-between border-t border-green-200 pt-1 font-bold">
-                      <dt>Sisa dana operasional</dt>
-                      <dd className={opBalance > 0 ? 'text-green-700' : 'text-gray-900'}>
-                        {fmtRp(opBalance)}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-
                 <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
-                  <p className="text-sm font-semibold text-blue-800">🏦 Setoran modal (pemodal)</p>
+                  <p className="text-sm font-semibold text-blue-800">🏦 Modal (sumber biaya)</p>
                   <dl className="mt-2 space-y-1 text-sm">
                     <div className="flex justify-between">
                       <dt>Modal disetor</dt>
-                      <dd>{fmtRp(capitalIn)}</dd>
+                      <dd className="font-medium">{fmtRp(modal)}</dd>
                     </div>
                     <div className="flex justify-between text-gray-600">
-                      <dt>Terpakai menutup operasional</dt>
-                      <dd>−{fmtRp(capitalUsed)}</dd>
+                      <dt>Pengeluaran (Biaya + kas keluar)</dt>
+                      <dd>−{fmtRp(expense)}</dd>
                     </div>
                     <div className="flex justify-between border-t border-blue-200 pt-1 font-bold">
-                      <dt>Sisa dana modal</dt>
-                      <dd className={capitalBalance > 0 ? 'text-blue-700' : 'text-gray-900'}>
-                        {fmtRp(capitalBalance)}
+                      <dt>Sisa modal</dt>
+                      <dd
+                        className={
+                          sisaModal < 0 ? 'text-red-600' : sisaModal > 0 ? 'text-blue-700' : 'text-gray-900'
+                        }
+                      >
+                        {fmtRp(sisaModal)}
                       </dd>
                     </div>
                   </dl>
+                  {modal > 0 && (
+                    <div className="mt-3">
+                      <div className="flex justify-between text-[11px] text-gray-500">
+                        <span>Modal terpakai</span>
+                        <span>{Math.round(modalTerpakaiPct)}%</span>
+                      </div>
+                      <div className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-blue-100">
+                        <div className="bg-blue-500" style={{ width: `${modalTerpakaiPct}%` }} />
+                      </div>
+                    </div>
+                  )}
+                  {modal === 0 && (
+                    <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                      Belum ada setoran modal pada periode ini{expense > 0 ? ' — pengeluaran belum ada sumber modalnya' : ''}.
+                    </p>
+                  )}
+                  {sisaModal < 0 && (
+                    <p className="mt-2 text-xs font-medium text-red-600">
+                      Pengeluaran melebihi modal tercatat sebesar {fmtRp(-sisaModal)}.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-green-200 bg-green-50/60 p-4">
+                  <p className="text-sm font-semibold text-green-800">
+                    🥚 Penjualan telur (pemasukan murni)
+                  </p>
+                  <dl className="mt-2 space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <dt>Penjualan telur</dt>
+                      <dd className="font-medium">{fmtRp(incomeEgg)}</dd>
+                    </div>
+                    <div className="flex justify-between text-gray-600">
+                      <dt>Kas masuk lain (non-modal)</dt>
+                      <dd>{fmtRp(kasLain)}</dd>
+                    </div>
+                    <div className="flex justify-between border-t border-green-200 pt-1 font-bold">
+                      <dt>Total pemasukan usaha</dt>
+                      <dd className="text-green-700">{fmtRp(pemasukanUsaha)}</dd>
+                    </div>
+                  </dl>
+                  <p className="mt-2 text-xs text-gray-500">
+                    Tidak dipakai menutup biaya — seluruh biaya dibebankan ke modal.
+                  </p>
                 </div>
               </div>
 
-              {balance > 0 && (opBalance > 0 || capitalBalance > 0) && (
-                <div className="mt-4">
-                  <div className="flex flex-wrap justify-between gap-2 text-xs text-gray-500">
-                    <span>Komposisi saldo periode {fmtRp(balance)}</span>
-                    <span>
-                      Operasional {Math.round((opBalance / balance) * 100)}% · Modal{' '}
-                      {Math.round((capitalBalance / balance) * 100)}%
-                    </span>
+              <div className="mt-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Gap: penjualan telur terhadap modal
+                  </h3>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      rasioModal == null
+                        ? 'bg-gray-200 text-gray-600'
+                        : rasioModal >= 100
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {rasioModal == null
+                      ? 'Belum ada modal'
+                      : `${Math.round(rasioModal).toLocaleString('id-ID')}% dari modal`}
+                  </span>
+                </div>
+                <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-blue-100">
+                  <div
+                    className="bg-green-500"
+                    style={{ width: `${Math.min(100, Math.max(0, rasioModal ?? 0))}%` }}
+                  />
+                </div>
+                <div className="mt-1 flex justify-between text-[11px] text-gray-500">
+                  <span>Penjualan telur {fmtRp(incomeEgg)}</span>
+                  <span>Modal disetor {fmtRp(modal)}</span>
+                </div>
+
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-gray-200">
+                    <p className="text-[11px] uppercase tracking-wide text-gray-500">Modal disetor</p>
+                    <p className="text-base font-bold tabular-nums text-blue-700">{fmtRp(modal)}</p>
                   </div>
-                  <div className="mt-1 flex h-3 overflow-hidden rounded-full bg-gray-100">
-                    {opBalance > 0 && (
-                      <div
-                        className="bg-green-500"
-                        style={{ width: `${(opBalance / balance) * 100}%` }}
-                      />
-                    )}
-                    {capitalBalance > 0 && (
-                      <div
-                        className="bg-blue-500"
-                        style={{ width: `${(capitalBalance / balance) * 100}%` }}
-                      />
-                    )}
+                  <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-gray-200">
+                    <p className="text-[11px] uppercase tracking-wide text-gray-500">Penjualan telur</p>
+                    <p className="text-base font-bold tabular-nums text-green-700">{fmtRp(incomeEgg)}</p>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap gap-4 text-xs text-gray-600">
-                    <span className="flex items-center gap-1">
-                      <i className="inline-block h-2 w-2 rounded-sm bg-green-500" />
-                      Sisa operasional: <b className="text-gray-900">{fmtRp(opBalance)}</b>
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <i className="inline-block h-2 w-2 rounded-sm bg-blue-500" />
-                      Sisa modal: <b className="text-gray-900">{fmtRp(capitalBalance)}</b>
-                    </span>
+                  <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-gray-200">
+                    <p className="text-[11px] uppercase tracking-wide text-gray-500">
+                      {gap > 0 ? 'Gap (kurang balik modal)' : 'Gap (surplus)'}
+                    </p>
+                    <p
+                      className={`text-base font-bold tabular-nums ${
+                        gap > 0 ? 'text-amber-700' : 'text-green-700'
+                      }`}
+                    >
+                      {gap > 0 ? fmtRp(gap) : fmtRp(-gap)}
+                    </p>
                   </div>
                 </div>
-              )}
 
-              {uncovered > 0 && (
-                <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-                  Pengeluaran periode ini melebihi seluruh dana masuk sebesar{' '}
-                  <b>{fmtRp(uncovered)}</b> (saldo periode defisit).
+                <p className="mt-2 text-xs text-gray-600">
+                  {rasioModal == null
+                    ? 'Belum ada setoran modal pada periode ini; penjualan telur tercatat sebagai pemasukan murni.'
+                    : gap > 0
+                      ? `Penjualan telur baru menutup ${Math.round(rasioModal).toLocaleString('id-ID')}% dari modal — masih kurang ${fmtRp(gap)} untuk balik modal.`
+                      : `Penjualan telur sudah melampaui modal ${Math.round(rasioModal).toLocaleString('id-ID')}% (surplus ${fmtRp(-gap)}).`}
                 </p>
-              )}
+              </div>
 
               <p className="mt-3 text-xs text-gray-500">
-                Pemisahan mengikuti asumsi: pengeluaran dibayar lebih dulu dari dana operasional;
-                bila tidak cukup, baru ditutup dari setoran modal. Dana operasional = penjualan
-                telur + kas masuk selain setoran modal. Sisa operasional = dana yang dihasilkan
-                usaha dan belum terpakai; sisa modal = setoran pemodal yang belum terpakai.
-                {capitalRecorded > capitalIn && (
+                Metode: seluruh pengeluaran (semua Biaya + kas keluar) dianggap dibiayai dari modal;
+                penjualan telur dicatat penuh sebagai pemasukan usaha. Gap = modal disetor −
+                penjualan telur (positif = belum balik modal). Posisi kas periode = sisa modal +
+                pemasukan usaha = <b className="text-gray-700">{fmtRp(balance)}</b> (sama dengan
+                Saldo periode). Pastikan semua setoran modal (menu Pemodalan) dan pengeluaran
+                tercatat agar gap akurat.
+                {capitalRecorded > modal && (
                   <>
                     {' '}
                     Catatan: setoran modal tercatat {fmtRp(capitalRecorded)}, yang masuk sebagai kas{' '}
-                    {fmtRp(capitalIn)} (selisihnya berasal dari setoran yang transaksi kasnya sudah
+                    {fmtRp(modal)} (selisihnya berasal dari setoran yang transaksi kasnya sudah
                     dihapus).
                   </>
                 )}

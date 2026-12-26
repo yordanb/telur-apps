@@ -18,9 +18,10 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Penjualan Telur**: per butir / per kg, total dihitung server
 - **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode,
-  rincian per kategori, kartu **Sumber dana & sisa saldo** (khusus admin & investor:
-  memisahkan sisa saldo menjadi dana operasional vs setoran modal yang belum terpakai),
-  kartu Pemodalan (khusus admin & investor), arus terakhir
+  rincian per kategori, kartu **Gap keuangan: modal vs penjualan telur** (khusus admin &
+  investor: biaya dianggap bersumber dari modal, penjualan telur = pemasukan murni; tampil
+  sisa modal, rasio penjualan terhadap modal, dan gap balik modal), kartu Pemodalan
+  (khusus admin & investor), arus terakhir
 - **Laporan Bulanan (PDF A4)**: menu **📄 Laporan** (khusus admin & investor) — ringkasan
   2 halaman A4 yang diekspor dari HTML lewat dialog cetak browser (*Save as PDF*, nama file
   `Laporan-Bulanan-Endog-YYYY-MM.pdf`). Halaman 1: KPI, rincian pemasukan/pengeluaran, saldo,

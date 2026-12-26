@@ -321,3 +321,15 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   peringatan bila pengeluaran melebihi seluruh dana masuk (defisit). Tanpa
   perubahan backend; data dari endpoint yang sudah dipanggil halaman Keuangan.
   Bantuan & README diperbarui. Web: `npm run build` lulus. **Deploy web saja.**
+- Koreksi metode gap keuangan (2026-12-26): kartu "Sumber dana & sisa saldo"
+  (asumsi operasional dulu) diganti menjadi **"Gap keuangan: modal vs penjualan
+  telur"** sesuai permintaan: (1) seluruh pengeluaran (semua Biaya + kas keluar)
+  dianggap dibiayai dari modal → `modal = min(capital.total, kas masuk)`,
+  `sisaModal = modal − expense` (bisa negatif = pengeluaran melebihi modal); (2)
+  penjualan telur `incomeEgg` + kas masuk non-modal `kasLain` = pemasukan usaha
+  murni (tidak menutup biaya); (3) `gap = modal − incomeEgg` (positif = belum
+  balik modal, negatif = surplus), `rasioModal = incomeEgg / modal × 100%`,
+  bar progres + 3 stat (modal disetor, penjualan telur, gap) + narasi; posisi
+  kas = `sisaModal + pemasukanUsaha` = saldo periode. Tetap khusus admin &
+  investor, tanpa perubahan backend. Bantuan/README/HANDOFF diperbarui. **Deploy
+  web saja.**
