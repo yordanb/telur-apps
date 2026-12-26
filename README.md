@@ -8,6 +8,13 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Produksi Telur**: total harian + **rincian per ekor ayam** (ID ayam, jumlah butir;
   baris rincian baru di Android otomatis terisi Butir = 1)
 - **Register Ayam**: identitas per ekor (kode unik, nama, jenis, status) + **foto profil**
+- **Riwayat Kesehatan Ayam (event)**: catatan per kejadian **sakit, pengobatan, pulih, mati** —
+  tertaut ke ayam register (snapshot kode/nama) atau label kandang/umum; daftar selalu disusun
+  dari **data terakhir** (terbaru di atas), filter ayam/event/tanggal, gejala/tindakan/catatan.
+  Event `sakit`/`pulih`/`mati` terbaru untuk seekor ayam otomatis menyesuaikan status ayam di
+  Register (sakit/aktif/mati). Tersedia di web (Data Ayam → tab **🩺 Kesehatan**), Android
+  (Data → **Riwayat Kesehatan Ayam**, offline queue), dan penanda titik merah hari ayam
+  sakit/mati di grafik Tren harian Statistik
 - **Produktivitas Ayam**: telur/ekor/hari, laying rate %, peringkat teratas/terbawah
 - **Pemberian Pakan (Feeding)**: catat pakan yang diberikan + **stok sisa per jenis pakan** (dibatasi stok, tidak bisa over)
 - **Biaya**: pakan (otomatis tercatat saat beli, lengkap dengan kg & harga/kg), obat-obatan,
@@ -197,6 +204,7 @@ Login memakai `POST {VITE_API_URL}/auth/login` (form-urlencoded), JWT di
 |---|---|---|---|
 | Lihat semua data | ✅ | ❌ (milik sendiri) | ✅ |
 | Input/edit/hapus data | ✅ | ✅ milik sendiri | ❌ read-only |
+| Riwayat kesehatan ayam | ✅ lihat semua, catat/ubah, hapus semua | ✅ lihat semua, catat/ubah, hapus milik sendiri | ✅ lihat semua (read-only) |
 | Lihat menu **Pemodalan** | ✅ | ❌ (disembunyikan) | ✅ |
 | Catat/ubah/hapus **Pemodalan** | ✅ | ❌ | ❌ |
 | Unduh **Laporan Bulanan (PDF)** | ✅ | ❌ (menu disembunyikan) | ✅ |
@@ -204,8 +212,10 @@ Login memakai `POST {VITE_API_URL}/auth/login` (form-urlencoded), JWT di
 | Ringkasan saldo kas perusahaan | ✅ | ✅ (read-only, tanpa rincian) | ✅ |
 
 Pengecualian & catatan:
-- Register ayam & stok pakan terlihat semua role (**aset kandang bersama**); hapus ayam
-  hanya pemilik/admin.
+- Register ayam, riwayat kesehatan ayam & stok pakan terlihat semua role (**aset kandang
+  bersama**); hapus ayam hanya pemilik/admin. Riwayat kesehatan: tulis = pegawai+admin,
+  hapus = pencatat/admin; status ayam di register ikut disinkronkan server dari event
+  sakit/pulih/mati terbaru.
 - **Uang per-user**: data Biaya, Kas, Penjualan, dan Keuangan difilter `user_id` untuk
   pegawai; investor read-only tetapi melihat semua data. Pemodalan hanya bisa diakses
   admin & investor (pegawai tidak melihat menu/kartunya; API GET tetap memfilter milik
@@ -226,6 +236,7 @@ Pengecualian & catatan:
 | GET | `/api/activity-logs/` | Log aktivitas (admin only, filter tanggal/aksi/user) |
 | CRUD | `/api/egg-productions/` | + `details[]` per ayam; total dihitung server |
 | CRUD | `/api/chickens/` | Register ayam; `POST /{id}/photo` upload foto |
+| CRUD | `/api/chicken-health/` | Riwayat kesehatan ayam per event (`sakit`/`pengobatan`/`pulih`/`mati`); `chicken_id` opsional (snapshot kode/nama) atau `chicken_name` label kandang; list urut terbaru (`date DESC, id DESC`), filter `chicken_id`, `event_type`, `start_date`, `end_date`; lihat semua role, tulis pegawai+admin, hapus pencatat/admin; status ayam register disinkronkan dari event status terbaru |
 | CRUD | `/api/feedings/` | Pemberian pakan (validasi stok); `GET /feedings/stock` sisa global |
 | CRUD | `/api/cost-records/` | Biaya; kategori pakan wajib `feed_type`+kg+harga; operasional pakai `subcategory` |
 | POST/DELETE | `/api/cost-records/{id}/evidence` | Upload/hapus gambar bukti belanja (field `evidence`, ≤5MB, jpg/png/webp); hapus biaya ikut menghapus file |

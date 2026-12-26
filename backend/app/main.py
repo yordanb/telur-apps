@@ -7,7 +7,7 @@ import os
 from app.config import get_settings
 from app.database import engine, Base, SessionLocal
 from app.activity import log_activity, client_ip, describe_write
-from app.routers import auth, egg_production, chicken_management, feed_records, cost_records, egg_sales, cash_transactions, capital_injections, chickens, feedings, statistics, user_management, activity_logs
+from app.routers import auth, egg_production, chicken_management, feed_records, cost_records, egg_sales, cash_transactions, capital_injections, chickens, chicken_health, feedings, statistics, user_management, activity_logs
 
 settings = get_settings()
 
@@ -211,6 +211,7 @@ app.include_router(egg_sales.router)
 app.include_router(cash_transactions.router)
 app.include_router(capital_injections.router)
 app.include_router(chickens.router)
+app.include_router(chicken_health.router)
 app.include_router(feedings.router)
 app.include_router(statistics.router)
 app.include_router(user_management.router)

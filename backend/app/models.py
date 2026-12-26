@@ -45,6 +45,7 @@ class User(Base):
     capital_injections = relationship("CapitalInjection", back_populates="user")
     chickens = relationship("Chicken", back_populates="user")
     feedings = relationship("Feeding", back_populates="user")
+    chicken_health_records = relationship("ChickenHealthRecord", back_populates="user")
 
 
 class EggProduction(Base):
@@ -223,6 +224,40 @@ class Chicken(Base):
         back_populates="chicken",
         cascade="all, delete-orphan",
     )
+    health_records = relationship("ChickenHealthRecord", back_populates="chicken")
+
+
+class ChickenHealthRecord(Base):
+    """Riwayat kesehatan ayam berbasis event: sakit | pengobatan | pulih | mati.
+
+    Daftar disusun dari data terbaru (date desc, id desc). Bila event tertaut
+    ke ayam di register (chicken_id), kode & nama ayam disalin sebagai snapshot
+    (chicken_code/chicken_name) agar riwayat tetap terbaca walau ayam dihapus
+    (FK ON DELETE SET NULL). Tabel baru → dibuat otomatis oleh create_all.
+    """
+
+    __tablename__ = "chicken_health_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    chicken_id = Column(
+        Integer,
+        ForeignKey("chickens.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    chicken_code = Column(String(50), nullable=True)  # snapshot kode ayam
+    chicken_name = Column(String(100), nullable=True)  # snapshot nama / label kandang
+    date = Column(DateTime(timezone=True), nullable=False)
+    event_type = Column(String(20), nullable=False)  # sakit | pengobatan | pulih | mati
+    symptoms = Column(Text, nullable=True)  # gejala / keluhan
+    treatment = Column(Text, nullable=True)  # tindakan / obat
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # Relationships
+    user = relationship("User", back_populates="chicken_health_records")
+    chicken = relationship("Chicken", back_populates="health_records")
 
 
 class EggProductionDetail(Base):

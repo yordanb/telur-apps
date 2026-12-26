@@ -9,6 +9,7 @@ import '../providers/cash_transaction_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/capital_injection_provider.dart';
 import '../providers/chicken_provider.dart';
+import '../providers/chicken_health_provider.dart';
 import '../services/sync_service.dart';
 import 'chicken_management_screen.dart';
 import 'feeding_screen.dart';
@@ -17,6 +18,7 @@ import 'egg_sale_screen.dart';
 import 'finance_screen.dart';
 import 'capital_injection_screen.dart';
 import 'chicken_screen.dart';
+import 'chicken_health_screen.dart';
 import 'productivity_screen.dart';
 
 /// Tab "Data" — hub berisi 3 catatan sekunder:
@@ -40,6 +42,7 @@ class DataScreen extends ConsumerWidget {
       ref.read(cashTransactionProvider.notifier).fetchTransactions(),
       ref.read(capitalInjectionProvider.notifier).fetchInjections(),
       ref.read(chickenProvider.notifier).fetchChickens(),
+      ref.read(chickenHealthProvider.notifier).fetchHealths(),
     ]);
     ref.invalidate(pendingCountProvider);
   }
@@ -66,6 +69,9 @@ class DataScreen extends ConsumerWidget {
     );
     final registryCount = ref.watch(
       chickenProvider.select((s) => s.chickens.length),
+    );
+    final healthCount = ref.watch(
+      chickenHealthProvider.select((s) => s.items.length),
     );
     final pending = ref.watch(pendingCountProvider);
     // Menu Pemodalan hanya untuk admin & investor (disembunyikan dari pegawai).
@@ -181,6 +187,17 @@ class DataScreen extends ConsumerWidget {
               count: registryCount,
               countLabel: 'ekor',
               onTap: () => _open(context, const ChickenScreen()),
+            ),
+            const SizedBox(height: 12),
+            _DataCard(
+              icon: Icons.health_and_safety,
+              color: Colors.pink,
+              title: 'Riwayat Kesehatan Ayam',
+              subtitle:
+                  'Catatan event sakit, pengobatan, pulih, dan mati (terbaru di atas)',
+              count: healthCount,
+              countLabel: 'event',
+              onTap: () => _open(context, const ChickenHealthScreen()),
             ),
             const SizedBox(height: 12),
             _DataCard(

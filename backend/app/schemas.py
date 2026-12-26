@@ -376,6 +376,43 @@ class ChickenResponse(ChickenBase):
         from_attributes = True
 
 
+# ============== Chicken Health Schemas (riwayat kesehatan ayam) ==============
+class ChickenHealthBase(BaseModel):
+    date: datetime
+    event_type: str  # sakit | pengobatan | pulih | mati
+    chicken_id: Optional[int] = None
+    # Label bebas saat tidak memilih ayam tertentu (mis. "Kandang A / 3 ekor").
+    chicken_name: Optional[str] = None
+    symptoms: Optional[str] = None
+    treatment: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ChickenHealthCreate(ChickenHealthBase):
+    pass
+
+
+class ChickenHealthUpdate(BaseModel):
+    date: Optional[datetime] = None
+    event_type: Optional[str] = None
+    chicken_id: Optional[int] = None
+    chicken_name: Optional[str] = None
+    symptoms: Optional[str] = None
+    treatment: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ChickenHealthResponse(ChickenHealthBase):
+    id: int
+    user_id: int
+    chicken_code: Optional[str] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
 # ============== Feeding Schemas (pemberian pakan) ==============
 class FeedingBase(BaseModel):
     date: datetime

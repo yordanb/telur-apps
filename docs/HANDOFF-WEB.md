@@ -66,6 +66,7 @@ sehingga data hari-H tidak muncul).
 | `/egg-productions/` | Produksi telur | `details[]` opsional `{chicken_id, eggs}`; jika diisi server **paksa** `total_eggs=good_eggs=sum(rincian)`. Response nested `details[]` (+`chicken_code/name`). Validasi: ayam harus terdaftar, 1 ayam 1× per catatan |
 | `/chickens/` | Register ayam | **Aset kandang bersama**: list/detail terlihat semua role; tulis = pegawai+admin; hapus = pemilik/admin. `code` unik global. Status: aktif/sakit/mati/terjual |
 | `/chickens/{id}/photo` | Upload foto (multipart `photo`, ≤5MB, jpg/png/webp) | Disajikan di `/uploads/<file>` (bukan di bawah `/api`!) |
+| `/chicken-health/` | Riwayat kesehatan ayam (2026-12-26) | Catatan per event `event_type`: `sakit`/`pengobatan`/`pulih`/`mati` (lain → 400). Opsional tertaut register `chicken_id` (tidak ada → 400 "Ayam tidak ditemukan di register") — snapshot `chicken_code`/`chicken_name` disimpan; tanpa ayam → `chicken_name` = label kandang bebas. Field: `date` (datetime), `symptoms`, `treatment`, `notes`. List urut **`date DESC, id DESC`** (data terakhir di atas), filter `chicken_id`, `event_type`, `start_date`, `end_date` (inklusif). **Sinkron status register**: event `sakit`→`sakit`, `pulih`→`aktif`, `mati`→`mati` hanya bila event itu yang terbaru untuk ayam tsb (`pengobatan` tidak mengubah); saat ubah/hapus event terbaru status dihitung ulang dari event tersisa, fallback `aktif` (kecuali `terjual`). Hapus ayam → `chicken_id` jadi `null`, snapshot tetap. Hak: lihat = semua role login (aset kandang bersama); tulis = `require_editor` (pegawai+admin, investor 403); hapus = pencatat atau admin (selain itu 403) |
 | `/chicken-managements/` | Agregat ayam | Biasa, per-user |
 | `/feedings/` | Pemberian pakan | Validasi **stok**: `quantity ≤ sisa` (400 jika over). `GET /feedings/stock` → `{jenis: sisa_kg}` **global**, boleh semua role login |
 | `/cost-records/` | Biaya | Kategori: pakan/obat/operasional/lainnya. Jika `pakan`: wajib `feed_type`, `quantity_kg`, `price_per_kg`; `amount` = qty×harga. Jika operasional: `subcategory` (Perbaikan/Perawatan/Pembuatan kandang, Pembelian ayam (DOC/pullet), Pembelian kandang & peralatan). Bukti belanja (2026-12-20): `evidence_path`; `POST /{id}/evidence` multipart field **`evidence`** (jpg/png/webp ≤5MB, `evidence_path = uploads/cost_<id>_<uuid>.<ext>`), `DELETE /{id}/evidence` hapus bukti saja (ganti bukti/hapus biaya ikut menghapus file lama). Hak: lihat sesuai `can_view_all_data`, tulis/unggah = `require_editor` |
@@ -86,7 +87,11 @@ sehingga data hari-H tidak muncul).
 ## 3. Database
 
 PostgreSQL 15. Tabel: `users`, `egg_productions`, `egg_production_details`,
-`chickens`, `chicken_managements`, `feed_records` (pensiun/kosong),
+`chickens`, `chicken_health_records` (riwayat kesehatan ayam per event:
+`chicken_id` → FK `chickens.id` ON DELETE SET NULL, snapshot `chicken_code`/
+`chicken_name`, `event_type`, `date`, `symptoms`, `treatment`, `notes`;
+dibuat via `create_all`, tanpa migrasi DDL),
+`chicken_managements`, `feed_records` (pensiun/kosong),
 `feedings`, `cost_records`, `egg_sales`, `cash_transactions`,
 `capital_injections` (pemodalan: `pemodal`, `amount`, `date`, `notes`,
 `evidence_path` (bukti transfer, migrasi `ADD COLUMN IF NOT EXISTS` di
@@ -376,3 +381,27 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   bila rentang ≤ 12 hari. Tabel harian tetap menampilkan tanggal yang ada
   catatannya saja (total tidak berubah). Tanpa perubahan backend. **Deploy web
   saja.**
+- Riwayat Kesehatan Ayam berbasis event (2026-12-26): fitur baru untuk evaluasi
+  hari tanpa produksi telur. Backend: model/tabel `chicken_health_records`
+  (`create_all`) + router `/api/chicken-health/` — event `sakit`/`pengobatan`/
+  `pulih`/`mati`, opsional tertaut ayam register (`chicken_id` + snapshot
+  `chicken_code`/`chicken_name`) atau label kandang bebas; list urut **data
+  terakhir** (`date DESC, id DESC`) dengan filter ayam/event/tanggal; event
+  `sakit`/`pulih`/`mati` terbaru otomatis menyinkronkan status ayam di register
+  (fallback `aktif` saat event terbaru dihapus/diubah, kecuali `terjual`); hapus
+  ayam melepas tautan tapi snapshot tetap. Hak: lihat semua role login, tulis
+  `require_editor`, hapus pencatat/admin. Web: tab **🩺 Kesehatan** di halaman
+  Data Ayam (helper `web/src/lib/health.ts`, komponen `AyamKesehatan.tsx`:
+  filter, daftar kartu terbaru di atas, form catat/ubah, konfirmasi hapus,
+  info status ayam otomatis); grafik **Tren harian** Statistik menandai hari
+  dengan event sakit/mati (titik merah `ReferenceDot` + rincian di tooltip,
+  fetch `/chicken-health/?start_date&end_date&limit=1000` semua role, gagal
+  muat tidak menggagalkan grafik). Android: model `ChickenHealth`, provider
+  offline-first (antrean `offline_chicken_health` + cache), layar
+  `ChickenHealthScreen` (filter event, form, ubah/hapus), kartu "Riwayat
+  Kesehatan Ayam" di menu Data; register ayam disegarkan setelah tulis. Diuji
+  backend: smoke test sqlite (CRUD, urutan, filter, snapshot, sinkron status &
+  fallback, 400/403/404, hapus ayam) + 3 smoke test lama tetap lulus;
+  `python -m compileall`; web `npm run build` + cek teks chunk; `flutter analyze`
+  tanpa error pada file baru. Bantuan/README/HANDOFF §2/§3 diperbarui. **Deploy
+  perlu backend + web + APK baru.**

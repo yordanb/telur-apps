@@ -7,6 +7,7 @@ import {
 import { fmtDate, toISODate } from '../lib/api';
 import { useList } from '../hooks/useList';
 import { Btn, ErrorBox, Field, FilterBar, Modal, PageHead, Pager, inputCls } from '../components/ui';
+import { KesehatanTab } from './AyamKesehatan';
 
 interface Chicken {
   id: number;
@@ -43,26 +44,33 @@ const emptyAgregat = () => ({
 export default function Ayam() {
   const { user } = useAuth();
   const writable = canWrite(user);
-  const [tab, setTab] = useState<'register' | 'agregat'>('register');
+  const [tab, setTab] = useState<'register' | 'kesehatan' | 'agregat'>('register');
+
+  const TABS: { key: 'register' | 'kesehatan' | 'agregat'; label: string }[] = [
+    { key: 'register', label: 'Register' },
+    { key: 'kesehatan', label: '🩺 Kesehatan' },
+    { key: 'agregat', label: 'Agregat harian' },
+  ];
 
   return (
     <div className="space-y-4">
       <PageHead title="🐔 Data Ayam" />
-      <div className="flex gap-2">
-        {(['register', 'agregat'] as const).map((t) => (
+      <div className="flex flex-wrap gap-2">
+        {TABS.map((t) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
+            key={t.key}
+            onClick={() => setTab(t.key)}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === t ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 shadow'
+              tab === t.key ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 shadow'
             }`}
           >
-            {t === 'register' ? 'Register' : 'Agregat harian'}
+            {t.label}
           </button>
         ))}
       </div>
       {tab === 'register' ? <Register writable={writable} userId={user?.id} admin={isAdmin(user)} />
-        : <AgregatTab writable={writable} />}
+        : tab === 'kesehatan' ? <KesehatanTab />
+          : <AgregatTab writable={writable} />}
     </div>
   );
 }

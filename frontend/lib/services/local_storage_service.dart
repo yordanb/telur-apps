@@ -20,6 +20,7 @@ class LocalStorageService {
   static const String cashTransactionQueueKey = 'offline_cash_transactions';
   static const String capitalInjectionQueueKey = 'offline_capital_injections';
   static const String chickenQueueKey = 'offline_chickens';
+  static const String chickenHealthQueueKey = 'offline_chicken_health';
 
   // ============ Kunci cache (respons terakhir dari server) ============
   static const String eggProductionCacheKey = 'cache_egg_productions';
@@ -31,6 +32,7 @@ class LocalStorageService {
   static const String cashTransactionCacheKey = 'cache_cash_transactions';
   static const String capitalInjectionCacheKey = 'cache_capital_injections';
   static const String chickenCacheKey = 'cache_chickens';
+  static const String chickenHealthCacheKey = 'cache_chicken_health';
 
   static Future<List<Map<String, dynamic>>> readList(String key) async {
     final prefs = await SharedPreferences.getInstance();

@@ -98,6 +98,19 @@ const _queues = [
     '/chickens/',
     {'code', 'name', 'breed', 'acquired_date', 'status', 'notes'},
   ),
+  _QueueConfig(
+    LocalStorageService.chickenHealthQueueKey,
+    '/chicken-health/',
+    {
+      'date',
+      'event_type',
+      'chicken_id',
+      'chicken_name',
+      'symptoms',
+      'treatment',
+      'notes',
+    },
+  ),
 ];
 
 class SyncService {

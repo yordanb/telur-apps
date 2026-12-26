@@ -26,6 +26,7 @@ const SECTIONS: Section[] = [
     points: [
       'Tabel harian (telur, baik, rusak, biaya pakan/lain, pendapatan) + total, dan tabel bulanan (termasuk kas masuk/keluar).',
       'Grafik Tren harian menampilkan seluruh tanggal dalam rentang; hari tanpa catatan produksi tetap muncul dengan nilai 0 (tooltip memberi keterangan "tidak ada catatan produksi").',
+      'Titik merah di grafik = hari ada catatan ayam sakit/mati (dari Riwayat Kesehatan Ayam); tooltip menampilkan rincian eventnya. Berguna untuk mengevaluasi hari tanpa produksi telur.',
       'Atur rentang tanggal dan tahun, lalu tekan Tampilkan.',
       'Data mengikuti hak lihat: pegawai hanya data miliknya, admin/investor semua data.',
     ],
@@ -42,11 +43,14 @@ const SECTIONS: Section[] = [
   },
   {
     icon: '🐔', title: 'Ayam',
-    desc: 'Register bersama, foto & agregat harian',
-    roles: 'Lihat: semua role. Tulis: admin + pegawai. Hapus: pemilik/admin.',
+    desc: 'Register bersama, riwayat kesehatan, foto & agregat harian',
+    roles: 'Lihat: semua role. Tulis: admin + pegawai. Hapus: pemilik/admin (kesehatan: pencatat/admin).',
     points: [
       'Register: ayam adalah ASET KANDANG BERSAMA — terlihat semua user. Kode unik global; status: aktif/sakit/mati/terjual.',
       'Foto: tombol Foto per kartu (JPG/PNG/WebP ≤5MB); mengganti foto lama otomatis.',
+      '🩺 Kesehatan: catat event per kejadian — sakit, pengobatan, pulih, atau mati — untuk ayam tertentu di register atau label kandang/umum. Isi gejala, tindakan/obat, dan catatan.',
+      'Riwayat Kesehatan disusun dari DATA TERAKHIR (event terbaru di atas) dan bisa difilter per ayam, jenis event, dan rentang tanggal — untuk evaluasi hari tanpa produksi telur.',
+      'Event sakit/pulih/mati yang TERBARU untuk seekor ayam otomatis menyesuaikan status ayam di tab Register (sakit → aktif → mati); pengobatan tidak mengubah status. Menghapus/mengubah event terbaru menghitung ulang status dari event tersisa.',
       'Agregat harian: rekap jumlah total/sehat/sakit/mati/baru per tanggal (milik masing-masing user).',
     ],
   },

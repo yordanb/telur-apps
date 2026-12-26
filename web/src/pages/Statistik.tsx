@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Bar, CartesianGrid, ComposedChart, Legend, Line,
+  Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceDot,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import {
   MONTH_NAMES, fmtDate, fmtNum, fmtRp, getDailyStats, getMonthlyStats, toISODate,
 } from '../lib/api';
 import type { DailyStat, MonthlyStat } from '../lib/api';
+import { list } from '../lib/crud';
+import { HEALTH_EVENT_LABEL, healthChickenLabel } from '../lib/health';
+import type { HealthRecord } from '../lib/health';
 
 /** Daftar tanggal YYYY-MM-DD dari start s.d. end (inklusif, kalender lokal). */
 function dateRange(startISO: string, endISO: string): string[] {
@@ -42,6 +45,7 @@ export default function Statistik() {
   const [year, setYear] = useState(today.getFullYear());
   const [daily, setDaily] = useState<DailyStat[]>([]);
   const [monthly, setMonthly] = useState<MonthlyStat[]>([]);
+  const [health, setHealth] = useState<HealthRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,9 +53,17 @@ export default function Statistik() {
     setLoading(true);
     setError(null);
     try {
-      const [d, m] = await Promise.all([getDailyStats(start, end), getMonthlyStats(year)]);
+      const [d, m, h] = await Promise.all([
+        getDailyStats(start, end),
+        getMonthlyStats(year),
+        // Catatan kesehatan bersifat pelengkap: gagal dimuat tidak
+        // menggagalkan grafik produksi.
+        list<HealthRecord>(`/chicken-health/?start_date=${start}&end_date=${end}&limit=1000`)
+          .catch(() => [] as HealthRecord[]),
+      ]);
       setDaily([...d].reverse());
       setMonthly([...m].sort((a, b) => a.month - b.month));
+      setHealth(h);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat');
     } finally {
@@ -69,21 +81,39 @@ export default function Statistik() {
   // produksi dengan 0, agar hari kosong tetap terlihat pada sumbu tanggal.
   // (Tabel harian di bawah tetap hanya menampilkan tanggal yang ada catatannya.)
   const trend = useMemo(() => {
+    // Peta catatan kesehatan per tanggal (YYYY-MM-DD, sama dengan kunci
+    // tanggal grafik harian) untuk penanda hari ayam sakit/mati.
+    const healthByDate = new Map<string, HealthRecord[]>();
+    for (const h of health) {
+      const key = String(h.date).slice(0, 10);
+      const arr = healthByDate.get(key);
+      if (arr) arr.push(h);
+      else healthByDate.set(key, [h]);
+    }
+    const withHealth = (iso: string) => healthByDate.get(iso) ?? [];
+
     const dates = dateRange(start, end);
-    if (dates.length === 0) {
+    const makePoint = (iso: string, r: DailyStat | undefined) => {
+      const hs = withHealth(iso);
       return {
-        points: daily.map((r) => {
-          const iso = String(r.date).slice(0, 10);
-          return {
-            t: dayLabel(iso),
-            full: fullLabel(iso),
-            telur: r.total_eggs,
-            pendapatan: r.sales_revenue,
-            ada: true,
-          };
-        }),
+        t: dayLabel(iso),
+        full: fullLabel(iso),
+        telur: r ? r.total_eggs : 0,
+        pendapatan: r ? r.sales_revenue : 0,
+        ada: Boolean(r),
+        health: hs,
+        sickFlag: hs.some((h) => h.event_type === 'sakit' || h.event_type === 'mati') ? 1 : 0,
+      };
+    };
+
+    if (dates.length === 0) {
+      const points = daily.map((r) => makePoint(String(r.date).slice(0, 10), r));
+      return {
+        points,
         missingDays: 0,
         filled: false,
+        sickDays: points.filter((p) => p.sickFlag > 0).length,
+        healthEvents: points.reduce((a, p) => a + p.health.length, 0),
       };
     }
     const byDate = new Map(daily.map((r) => [String(r.date).slice(0, 10), r]));
@@ -91,16 +121,16 @@ export default function Statistik() {
     const points = dates.map((iso) => {
       const r = byDate.get(iso);
       if (!r) missing++;
-      return {
-        t: dayLabel(iso),
-        full: fullLabel(iso),
-        telur: r ? r.total_eggs : 0,
-        pendapatan: r ? r.sales_revenue : 0,
-        ada: Boolean(r),
-      };
+      return makePoint(iso, r);
     });
-    return { points, missingDays: missing, filled: true };
-  }, [daily, start, end]);
+    return {
+      points,
+      missingDays: missing,
+      filled: true,
+      sickDays: points.filter((p) => p.sickFlag > 0).length,
+      healthEvents: points.reduce((a, p) => a + p.health.length, 0),
+    };
+  }, [daily, start, end, health]);
 
   return (
     <div className="space-y-6">
@@ -136,16 +166,24 @@ export default function Statistik() {
           <div className="rounded-2xl bg-white p-5 shadow">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-semibold text-gray-900">Tren harian</h2>
-              {trend.filled && (
-                <p className="text-xs text-gray-500">
-                  Semua tanggal dalam rentang ditampilkan; hari tanpa catatan produksi = 0
-                  {trend.missingDays > 0 ? ` (${trend.missingDays} hari kosong)` : ''}.
-                </p>
-              )}
+              <div className="text-right">
+                {trend.filled && (
+                  <p className="text-xs text-gray-500">
+                    Semua tanggal dalam rentang ditampilkan; hari tanpa catatan produksi = 0
+                    {trend.missingDays > 0 ? ` (${trend.missingDays} hari kosong)` : ''}.
+                  </p>
+                )}
+                {trend.sickDays > 0 && (
+                  <p className="text-xs font-medium text-red-600">
+                    🔴 Titik merah = hari ada catatan ayam sakit/mati ({trend.sickDays} hari).
+                  </p>
+                )}
+              </div>
             </div>
             {trend.points.length === 0 ? (
               <p className="mt-2 text-sm text-gray-500">Tidak ada data.</p>
             ) : (
+              <>
               <div className="mt-4 h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={trend.points} margin={{ top: 4, right: 0, bottom: 0, left: -8 }}>
@@ -162,13 +200,28 @@ export default function Statistik() {
                       tick={{ fontSize: 11 }}
                       tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}rb` : `${v}`)}
                     />
+                    <YAxis yAxisId="flag" hide domain={[0, 1]} />
                     <Tooltip
                       labelFormatter={(_, payload) => {
                         const p = payload?.[0]?.payload as
-                          | { full?: string; ada?: boolean }
+                          | { full?: string; ada?: boolean; health?: HealthRecord[] }
                           | undefined;
                         if (!p?.full) return '';
-                        return p.ada ? p.full : `${p.full} · tidak ada catatan produksi`;
+                        const base = p.ada ? p.full : `${p.full} · tidak ada catatan produksi`;
+                        if (!p.health || p.health.length === 0) return base;
+                        const lines = p.health.map(
+                          (h) =>
+                            `${HEALTH_EVENT_LABEL[h.event_type] ?? h.event_type}: ${healthChickenLabel(h)}${
+                              h.symptoms ? ` — ${h.symptoms}` : ''
+                            }`,
+                        );
+                        return (
+                          <span>
+                            {base}
+                            <br />
+                            <span className="text-red-600">Kesehatan: {lines.join('; ')}</span>
+                          </span>
+                        );
                       }}
                       formatter={(v, name) => [
                         name === 'Telur' ? `${fmtNum(Number(v))} butir` : fmtRp(Number(v)),
@@ -178,9 +231,31 @@ export default function Statistik() {
                     <Legend />
                     <Bar yAxisId="telur" dataKey="telur" name="Telur" fill="rgb(var(--brand-600))" radius={[4, 4, 0, 0]} />
                     <Line yAxisId="rp" type="monotone" dataKey="pendapatan" name="Pendapatan" stroke="#16a34a" strokeWidth={2} dot={false} />
+                    {trend.points
+                      .filter((p) => p.sickFlag > 0)
+                      .map((p) => (
+                        <ReferenceDot
+                          key={`sick-${p.t}`}
+                          x={p.t}
+                          y={0.98}
+                          yAxisId="flag"
+                          r={4}
+                          fill="#dc2626"
+                          stroke="#fff"
+                          strokeWidth={1}
+                        />
+                      ))}
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
+              {trend.healthEvents > 0 && (
+                <p className="mt-2 text-xs text-gray-500">
+                  Catatan kesehatan dalam rentang: <b>{trend.healthEvents} event</b> pada{' '}
+                  {trend.points.filter((p) => p.health.length > 0).length} hari — kelola di
+                  halaman Data Ayam → tab 🩺 Kesehatan.
+                </p>
+              )}
+              </>
             )}
           </div>
 
