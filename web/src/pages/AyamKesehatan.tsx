@@ -71,24 +71,39 @@ export function KesehatanTab() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<HealthRecord | null>(null);
   const [form, setForm] = useState(emptyForm());
+  // Create bisa untuk beberapa ayam sekaligus (satu catatan per ayam).
+  const [chickenIds, setChickenIds] = useState<number[]>([]);
   const [formErr, setFormErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const chickenById = (id: string) =>
     chickens.find((c) => String(c.id) === id) ?? null;
   const selectedChicken = chickenById(form.chicken_id);
+  const selectedChickens = chickens.filter((c) => chickenIds.includes(c.id));
+  const createSingle = selectedChickens.length === 1 ? selectedChickens[0] : null;
   const statusAfter = HEALTH_EVENT_STATUS[form.event_type];
+
+  function toggleChicken(id: number) {
+    setChickenIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
 
   function openCreate() {
     setEditing(null);
     setForm(emptyForm());
+    setChickenIds([]);
     setFormErr(null);
+    setNotice(null);
     setShowForm(true);
     void loadChickens();
   }
 
   function openEdit(h: HealthRecord) {
     setEditing(h);
+    setChickenIds([]);
+    setNotice(null);
     const linked = h.chicken_id != null ? String(h.chicken_id) : '';
     setForm({
       date: toLocalInput(h.date),
@@ -117,17 +132,39 @@ export function KesehatanTab() {
     }
     setSaving(true);
     try {
-      const body = {
+      const base = {
         date: fromLocalInput(form.date),
         event_type: form.event_type,
-        chicken_id: form.chicken_id ? Number(form.chicken_id) : null,
-        chicken_name: form.chicken_id ? null : (form.chicken_name.trim() || null),
         symptoms: form.symptoms.trim() || null,
         treatment: form.treatment.trim() || null,
         notes: form.notes.trim() || null,
       };
-      if (editing) await updateOne<HealthRecord>(`/chicken-health/${editing.id}`, body);
-      else await createOne<HealthRecord>('/chicken-health/', body);
+      if (editing) {
+        await updateOne<HealthRecord>(`/chicken-health/${editing.id}`, {
+          ...base,
+          chicken_id: form.chicken_id ? Number(form.chicken_id) : null,
+          chicken_name: form.chicken_id ? null : (form.chicken_name.trim() || null),
+        });
+        setNotice('Catatan kesehatan diperbarui.');
+      } else if (chickenIds.length > 1) {
+        // Satu event yang sama untuk beberapa ayam → server membuat satu
+        // catatan per ayam agar status register & riwayat tiap ekor akurat.
+        await createOne<HealthRecord[]>('/chicken-health/bulk', {
+          ...base,
+          chicken_ids: chickenIds,
+        });
+        setNotice(
+          `${chickenIds.length} catatan kesehatan dibuat (satu per ayam) dengan detail yang sama.`,
+        );
+      } else {
+        const chickenId = chickenIds[0] ?? null;
+        await createOne<HealthRecord>('/chicken-health/', {
+          ...base,
+          chicken_id: chickenId,
+          chicken_name: chickenId ? null : (form.chicken_name.trim() || null),
+        });
+        setNotice('Catatan kesehatan disimpan.');
+      }
       setShowForm(false);
       await reload();
     } catch (e) {
@@ -184,6 +221,10 @@ export function KesehatanTab() {
         <b> sakit/pulih/mati</b> yang terbaru untuk seekor ayam otomatis menyesuaikan status ayam
         di tab Register.
       </p>
+
+      {notice && (
+        <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>
+      )}
 
       <ErrorBox msg={error} />
       {loading ? (
@@ -257,34 +298,104 @@ export function KesehatanTab() {
                 </select>
               </Field>
             </div>
-            <Field label="Ayam (register)">
-              <select value={form.chicken_id}
-                onChange={(e) => setForm({ ...form, chicken_id: e.target.value })} className={inputCls}>
-                <option value="">— Kandang / umum (tanpa ayam tertentu) —</option>
-                {chickens.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code}{c.name ? ` · ${c.name}` : ''} (status: {c.status})
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {selectedChicken ? (
-              statusAfter ? (
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  Status <b>{selectedChicken.code}{selectedChicken.name ? ` · ${selectedChicken.name}` : ''}</b>{' '}
-                  di Register otomatis menjadi <b>{STATUS_AFTER_LABEL[statusAfter] ?? statusAfter}</b>{' '}
-                  bila event ini yang terbaru untuk ayam tersebut.
-                </p>
-              ) : (
-                <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
-                  Event pengobatan tidak mengubah status ayam di Register.
-                </p>
-              )
+            {editing ? (
+              <>
+                <Field label="Ayam (register)">
+                  <select value={form.chicken_id}
+                    onChange={(e) => setForm({ ...form, chicken_id: e.target.value })} className={inputCls}>
+                    <option value="">— Kandang / umum (tanpa ayam tertentu) —</option>
+                    {chickens.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.code}{c.name ? ` · ${c.name}` : ''} (status: {c.status})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {selectedChicken ? (
+                  statusAfter ? (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      Status <b>{selectedChicken.code}{selectedChicken.name ? ` · ${selectedChicken.name}` : ''}</b>{' '}
+                      di Register otomatis menjadi <b>{STATUS_AFTER_LABEL[statusAfter] ?? statusAfter}</b>{' '}
+                      bila event ini yang terbaru untuk ayam tersebut.
+                    </p>
+                  ) : (
+                    <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                      Event pengobatan tidak mengubah status ayam di Register.
+                    </p>
+                  )
+                ) : (
+                  <Field label="Keterangan ayam / kandang (opsional)">
+                    <input value={form.chicken_name} placeholder="mis. 3 ekor di kandang B"
+                      onChange={(e) => setForm({ ...form, chicken_name: e.target.value })} className={inputCls} />
+                  </Field>
+                )}
+              </>
             ) : (
-              <Field label="Keterangan ayam / kandang (opsional)">
-                <input value={form.chicken_name} placeholder="mis. 3 ekor di kandang B"
-                  onChange={(e) => setForm({ ...form, chicken_name: e.target.value })} className={inputCls} />
-              </Field>
+              <>
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-600">
+                      Ayam register — bisa pilih lebih dari satu
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      {chickenIds.length > 0
+                        ? `${chickenIds.length} ayam dipilih`
+                        : 'tanpa ayam tertentu'}
+                    </span>
+                  </div>
+                  <div className="max-h-48 overflow-y-auto rounded-lg border border-gray-200">
+                    <label className="flex cursor-pointer items-start gap-2 border-b border-gray-100 px-3 py-2 text-sm hover:bg-gray-50">
+                      <input type="checkbox" checked={chickenIds.length === 0}
+                        onChange={() => setChickenIds([])} className="mt-0.5" />
+                      <span>— Tanpa ayam tertentu (kandang / umum) —</span>
+                    </label>
+                    {chickens.map((c) => (
+                      <label key={c.id}
+                        className="flex cursor-pointer items-start gap-2 px-3 py-2 text-sm hover:bg-gray-50">
+                        <input type="checkbox" checked={chickenIds.includes(c.id)}
+                          onChange={() => toggleChicken(c.id)} className="mt-0.5" />
+                        <span>
+                          {c.code}{c.name ? ` · ${c.name}` : ''}{' '}
+                          <span className="text-xs text-gray-400">(status: {c.status})</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {selectedChickens.length === 0 && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Tidak ada ayam di register yang dipilih → catatan dicatat sebagai kandang /
+                      umum dengan keterangan bebas di bawah.
+                    </p>
+                  )}
+                </div>
+                {selectedChickens.length > 1 ? (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <b>{selectedChickens.length} catatan</b> akan dibuat sekaligus (satu per ayam)
+                    dengan tanggal & detail yang sama:{' '}
+                    {selectedChickens.map((c) => c.code).join(', ')}.
+                    {statusAfter
+                      ? ` Status ${STATUS_AFTER_LABEL[statusAfter] ?? statusAfter} diterapkan ke tiap ayam bila event ini yang terbaru untuknya.`
+                      : ' Event pengobatan tidak mengubah status ayam di Register.'}
+                  </p>
+                ) : createSingle ? (
+                  statusAfter ? (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      Status <b>{createSingle.code}{createSingle.name ? ` · ${createSingle.name}` : ''}</b>{' '}
+                      di Register otomatis menjadi <b>{STATUS_AFTER_LABEL[statusAfter] ?? statusAfter}</b>{' '}
+                      bila event ini yang terbaru untuk ayam tersebut.
+                    </p>
+                  ) : (
+                    <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                      Event pengobatan tidak mengubah status ayam di Register.
+                    </p>
+                  )
+                ) : (
+                  <Field label="Keterangan ayam / kandang (opsional)">
+                    <input value={form.chicken_name} placeholder="mis. 3 ekor di kandang B"
+                      onChange={(e) => setForm({ ...form, chicken_name: e.target.value })} className={inputCls} />
+                  </Field>
+                )}
+              </>
             )}
             <Field label="Gejala / keluhan">
               <textarea rows={2} value={form.symptoms}
@@ -300,7 +411,11 @@ export function KesehatanTab() {
                 onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputCls} />
             </Field>
             <Btn kind="primary" className="w-full" disabled={saving} onClick={() => void onSave()}>
-              {saving ? 'Menyimpan…' : 'Simpan'}
+              {saving
+                ? 'Menyimpan…'
+                : !editing && chickenIds.length > 1
+                  ? `Simpan ${chickenIds.length} catatan`
+                  : 'Simpan'}
             </Btn>
           </div>
         </Modal>

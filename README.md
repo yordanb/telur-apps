@@ -9,7 +9,9 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
   baris rincian baru di Android otomatis terisi Butir = 1)
 - **Register Ayam**: identitas per ekor (kode unik, nama, jenis, status) + **foto profil**
 - **Riwayat Kesehatan Ayam (event)**: catatan per kejadian **sakit, pengobatan, pulih, mati** —
-  tertaut ke ayam register (snapshot kode/nama) atau label kandang/umum; daftar selalu disusun
+  tertaut ke ayam register (snapshot kode/nama) atau label kandang/umum; **bisa memilih beberapa
+  ayam register sekaligus saat mencatat baru** (satu catatan per ayam, status masing-masing ikut
+  disesuaikan); daftar selalu disusun
   dari **data terakhir** (terbaru di atas), filter ayam/event/tanggal, gejala/tindakan/catatan.
   Event `sakit`/`pulih`/`mati` terbaru untuk seekor ayam otomatis menyesuaikan status ayam di
   Register (sakit/aktif/mati). Tersedia di web (Data Ayam → tab **🩺 Kesehatan**), Android
@@ -237,6 +239,7 @@ Pengecualian & catatan:
 | CRUD | `/api/egg-productions/` | + `details[]` per ayam; total dihitung server |
 | CRUD | `/api/chickens/` | Register ayam; `POST /{id}/photo` upload foto |
 | CRUD | `/api/chicken-health/` | Riwayat kesehatan ayam per event (`sakit`/`pengobatan`/`pulih`/`mati`); `chicken_id` opsional (snapshot kode/nama) atau `chicken_name` label kandang; list urut terbaru (`date DESC, id DESC`), filter `chicken_id`, `event_type`, `start_date`, `end_date`; lihat semua role, tulis pegawai+admin, hapus pencatat/admin; status ayam register disinkronkan dari event status terbaru |
+| POST | `/api/chicken-health/bulk` | Catat satu event untuk **beberapa ayam sekaligus**: `{date, event_type, chicken_ids[], symptoms, treatment, notes}` → daftar catatan (satu per ayam, id duplikat diabaikan, maks 100); semua ayam divalidasi lebih dulu (400 bila ada yang tidak ada); hak sama dengan create |
 | CRUD | `/api/feedings/` | Pemberian pakan (validasi stok); `GET /feedings/stock` sisa global |
 | CRUD | `/api/cost-records/` | Biaya; kategori pakan wajib `feed_type`+kg+harga; operasional pakai `subcategory` |
 | POST/DELETE | `/api/cost-records/{id}/evidence` | Upload/hapus gambar bukti belanja (field `evidence`, ≤5MB, jpg/png/webp); hapus biaya ikut menghapus file |

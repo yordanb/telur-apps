@@ -369,6 +369,8 @@ class _HealthFormDialogState extends ConsumerState<_HealthFormDialog> {
   late String _eventType;
   late DateTime _date;
   late int _chickenId; // 0 = kandang / umum (tanpa ayam tertentu)
+  // Saat mencatat baru: bisa pilih beberapa ayam sekaligus (kosong = kandang/umum).
+  final Set<int> _chickenIds = <int>{};
   late final TextEditingController _nameController;
   late final TextEditingController _symptomsController;
   late final TextEditingController _treatmentController;
@@ -430,40 +432,29 @@ class _HealthFormDialogState extends ConsumerState<_HealthFormDialog> {
     });
   }
 
-  Future<void> _submit(List<Chicken> chickens) async {
-    Chicken? selected;
-    for (final c in chickens) {
-      if (c.id == _chickenId) {
-        selected = c;
-        break;
-      }
-    }
-    if (_chickenId != 0 && selected == null) {
-      setState(() {
-        _errorText = 'Ayam tidak ditemukan di daftar register. Pilih ulang '
-            'ayam atau "Kandang / umum".';
-      });
-      return;
-    }
-    setState(() {
-      _errorText = null;
-      _isSaving = true;
-    });
-
-    final existing = widget.existing;
-    final record = ChickenHealth(
+  ChickenHealth _buildRecord({
+    required List<Chicken> chickens,
+    Chicken? selected,
+    required ChickenHealth? existing,
+  }) {
+    final currentChickenId = existing?.chickenId ?? _chickenId;
+    final snapshotLabel = [existing?.chickenCode, existing?.chickenName]
+        .where((e) => e != null && e.trim().isNotEmpty)
+        .join(' • ');
+    final typedName = _nameController.text.trim();
+    return ChickenHealth(
       id: existing?.id ?? 0,
       userId: existing?.userId ?? 0,
       chickenId: selected?.id,
       chickenCode: selected?.code ??
-          (existing != null && existing.chickenId == _chickenId
+          (existing != null && existing.chickenId != null
               ? existing.chickenCode
               : null),
       chickenName: selected?.name ??
           (selected == null
-              ? (_nameController.text.trim().isEmpty
-                  ? null
-                  : _nameController.text.trim())
+              ? (typedName.isNotEmpty
+                  ? typedName
+                  : (currentChickenId != 0 ? snapshotLabel : null))
               : null),
       date: _date,
       eventType: _eventType,
@@ -478,12 +469,28 @@ class _HealthFormDialogState extends ConsumerState<_HealthFormDialog> {
           : _notesController.text.trim(),
       createdAt: existing?.createdAt ?? DateTime.now(),
     );
+  }
 
+  Future<void> _submit(List<Chicken> chickens) async {
+    final existing = widget.existing;
     final notifier = ref.read(chickenHealthProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
-    final isEdit = existing != null;
 
-    if (isEdit) {
+    if (existing != null) {
+      // Ubah satu catatan (satu ayam).
+      Chicken? selected;
+      for (final c in chickens) {
+        if (c.id == _chickenId) {
+          selected = c;
+          break;
+        }
+      }
+      setState(() {
+        _errorText = null;
+        _isSaving = true;
+      });
+      final record =
+          _buildRecord(chickens: chickens, selected: selected, existing: existing);
       final success = await notifier.updateHealth(existing.id, record);
       if (!mounted) return;
       if (success) {
@@ -506,15 +513,42 @@ class _HealthFormDialogState extends ConsumerState<_HealthFormDialog> {
       return;
     }
 
-    final result = await notifier.createHealth(record);
+    // Catat baru: bisa beberapa ayam sekaligus (satu catatan per ayam).
+    final selectedList =
+        chickens.where((c) => _chickenIds.contains(c.id)).toList();
+    if (_chickenIds.isNotEmpty && selectedList.length != _chickenIds.length) {
+      setState(() {
+        _errorText = 'Ada ayam yang tidak ditemukan di register. Pilih ulang '
+            'ayam atau "Kandang / umum".';
+      });
+      return;
+    }
+    setState(() {
+      _errorText = null;
+      _isSaving = true;
+    });
+
+    final records = selectedList.isEmpty
+        ? [_buildRecord(chickens: chickens, existing: null)]
+        : selectedList
+            .map((c) =>
+                _buildRecord(chickens: chickens, selected: c, existing: null))
+            .toList();
+
+    final result = await notifier.createHealthMany(records);
     if (!mounted) return;
     if (result != SaveResult.failed) {
+      final count = records.length;
       Navigator.pop(context);
       messenger.showSnackBar(
         SnackBar(
           content: Text(result == SaveResult.synced
-              ? 'Catatan kesehatan dicatat — status ayam di Register ikut disesuaikan'
-              : 'Disimpan offline — otomatis dikirim saat online'),
+              ? (count > 1
+                  ? '$count catatan kesehatan dicatat (satu per ayam) — status ayam di Register ikut disesuaikan'
+                  : 'Catatan kesehatan dicatat — status ayam di Register ikut disesuaikan')
+              : (count > 1
+                  ? '$count catatan disimpan offline — otomatis dikirim saat online'
+                  : 'Disimpan offline — otomatis dikirim saat online')),
           backgroundColor:
               result == SaveResult.synced ? Colors.green : Colors.orange,
         ),
@@ -527,22 +561,50 @@ class _HealthFormDialogState extends ConsumerState<_HealthFormDialog> {
     }
   }
 
+  Widget _statusInfo(Chicken chicken, String? statusAfter) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: (statusAfter == null ? Colors.blue : Colors.orange)
+            .withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        statusAfter == null
+            ? 'Event pengobatan tidak mengubah status ayam di Register.'
+            : 'Status ${chicken.displayName} di Register otomatis menjadi '
+                '"${Chicken.statusLabel(statusAfter)}" bila event ini yang '
+                'terbaru untuk ayam tersebut.',
+        style: const TextStyle(fontSize: 12),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chickens = ref.watch(chickenProvider).chickens;
+    final isEdit = widget.existing != null;
     final chickenExists = _chickenId != 0 &&
         chickens.any((c) => c.id == _chickenId);
-    final selected = chickenExists
+    final selected = isEdit && chickenExists
         ? chickens.firstWhere((c) => c.id == _chickenId)
         : null;
+    final selectedList =
+        chickens.where((c) => _chickenIds.contains(c.id)).toList();
+    final singleSelected =
+        !isEdit && selectedList.length == 1 ? selectedList.first : null;
+    final showLabelField = isEdit ? !chickenExists : _chickenIds.isEmpty;
     final statusAfter = ChickenHealth.statusAfter(_eventType);
 
     return AlertDialog(
-      title: Text(
-          widget.existing == null ? 'Catat Event Kesehatan' : 'Ubah Catatan Kesehatan'),
+      title: Text(isEdit
+          ? 'Ubah Catatan Kesehatan'
+          : 'Catat Event Kesehatan'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             DropdownButtonFormField<String>(
               value: _eventType,
@@ -568,45 +630,115 @@ class _HealthFormDialogState extends ConsumerState<_HealthFormDialog> {
               onTap: _pickDateTime,
             ),
             const SizedBox(height: 8),
-            DropdownButtonFormField<int>(
-              value: chickenExists ? _chickenId : 0,
-              decoration: const InputDecoration(labelText: 'Ayam (register)'),
-              items: [
-                const DropdownMenuItem(
-                  value: 0,
-                  child: Text('— Kandang / umum (tanpa ayam tertentu) —'),
+            if (isEdit)
+              DropdownButtonFormField<int>(
+                value: chickenExists ? _chickenId : 0,
+                decoration:
+                    const InputDecoration(labelText: 'Ayam (register)'),
+                items: [
+                  const DropdownMenuItem(
+                    value: 0,
+                    child: Text('— Kandang / umum (tanpa ayam tertentu) —'),
+                  ),
+                  ...chickens.map((c) => DropdownMenuItem(
+                        value: c.id,
+                        child: Text(
+                            '${c.displayName} (status: ${Chicken.statusLabel(c.status)})'),
+                      )),
+                ],
+                onChanged: (value) {
+                  setState(() => _chickenId = value ?? 0);
+                },
+              )
+            else ...[
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Ayam register — bisa pilih lebih dari satu',
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Text(
+                    _chickenIds.isEmpty
+                        ? 'tanpa ayam tertentu'
+                        : '${_chickenIds.length} ayam dipilih',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Container(
+                constraints: const BoxConstraints(maxHeight: 180),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                ...chickens.map((c) => DropdownMenuItem(
-                      value: c.id,
-                      child: Text(
-                          '${c.displayName} (status: ${Chicken.statusLabel(c.status)})'),
-                    )),
-              ],
-              onChanged: (value) {
-                setState(() => _chickenId = value ?? 0);
-              },
-            ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      CheckboxListTile(
+                        value: _chickenIds.isEmpty,
+                        onChanged: (_) => setState(_chickenIds.clear),
+                        title: const Text(
+                            '— Kandang / umum (tanpa ayam tertentu) —',
+                            style: TextStyle(fontSize: 13)),
+                        dense: true,
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 4),
+                        controlAffinity: ListTileControlAffinity.leading,
+                      ),
+                      ...chickens.map((c) => CheckboxListTile(
+                            value: _chickenIds.contains(c.id),
+                            onChanged: (checked) {
+                              setState(() {
+                                if (checked == true) {
+                                  _chickenIds.add(c.id);
+                                } else {
+                                  _chickenIds.remove(c.id);
+                                }
+                              });
+                            },
+                            title: Text(
+                              '${c.displayName} (status: ${Chicken.statusLabel(c.status)})',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            dense: true,
+                            contentPadding:
+                                const EdgeInsets.symmetric(horizontal: 4),
+                            controlAffinity: ListTileControlAffinity.leading,
+                          )),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (selected != null) ...[
+              const SizedBox(height: 8),
+              _statusInfo(selected, statusAfter),
+            ] else if (!isEdit && selectedList.length > 1) ...[
               const SizedBox(height: 8),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: (statusAfter == null ? Colors.blue : Colors.orange)
-                      .withValues(alpha: 0.08),
+                  color: Colors.orange.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  statusAfter == null
-                      ? 'Event pengobatan tidak mengubah status ayam di Register.'
-                      : 'Status ${selected.displayName} di Register otomatis menjadi '
-                          '"${Chicken.statusLabel(statusAfter)}" bila event ini yang '
-                          'terbaru untuk ayam tersebut.',
+                  '${selectedList.length} catatan akan dibuat sekaligus (satu per ayam) '
+                  'dengan tanggal & detail yang sama: '
+                  '${selectedList.map((c) => c.code).join(', ')}. '
+                  '${statusAfter == null ? 'Event pengobatan tidak mengubah status ayam di Register.' : 'Status "${Chicken.statusLabel(statusAfter)}" diterapkan ke tiap ayam bila event ini yang terbaru untuknya.'}',
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
+            ] else if (singleSelected != null) ...[
+              const SizedBox(height: 8),
+              _statusInfo(singleSelected, statusAfter),
             ],
-            if (_chickenId == 0) ...[
+            if (showLabelField) ...[
               const SizedBox(height: 8),
               TextField(
                 controller: _nameController,
@@ -673,7 +805,9 @@ class _HealthFormDialogState extends ConsumerState<_HealthFormDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Simpan'),
+              : Text(!isEdit && _chickenIds.length > 1
+                  ? 'Simpan ${_chickenIds.length} Catatan'
+                  : 'Simpan'),
         ),
       ],
     );

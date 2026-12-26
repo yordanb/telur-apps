@@ -47,6 +47,7 @@ List<ChickenHealth> _sortLatest(List<ChickenHealth> items) {
 // ============== Notifier ==============
 class ChickenHealthNotifier extends Notifier<ChickenHealthState> {
   static const _endpoint = '/chicken-health/';
+  static const _bulkEndpoint = '/chicken-health/bulk';
   static const _queueKey = LocalStorageService.chickenHealthQueueKey;
   static const _cacheKey = LocalStorageService.chickenHealthCacheKey;
 
@@ -104,11 +105,7 @@ class ChickenHealthNotifier extends Notifier<ChickenHealthState> {
       return SaveResult.failed;
     } catch (_) {
       // Jaringan gagal → antrekan lokal dengan id sementara negatif.
-      final queued = {
-        ...h.toCacheJson(),
-        'id': SyncService.tempId(),
-        'user_id': 0,
-      };
+      final queued = _queuedJson(h, SyncService.tempId());
       final queue = await LocalStorageService.readList(_queueKey);
       queue.add(queued);
       await LocalStorageService.writeList(_queueKey, queue);
@@ -119,6 +116,63 @@ class ChickenHealthNotifier extends Notifier<ChickenHealthState> {
       return SaveResult.queued;
     }
   }
+
+  /// Catat satu event yang sama untuk beberapa ayam sekaligus.
+  ///
+  /// Online: memakai `/chicken-health/bulk` (server membuat satu catatan per
+  /// ayam). Offline: setiap ayam masuk antrean sebagai catatan terpisah.
+  Future<SaveResult> createHealthMany(List<ChickenHealth> items) async {
+    if (items.isEmpty) return SaveResult.failed;
+    if (items.length == 1) return createHealth(items.first);
+
+    final first = items.first;
+    final chickenIds =
+        items.map((e) => e.chickenId).whereType<int>().toList();
+    if (chickenIds.isEmpty) return SaveResult.failed;
+
+    try {
+      final response = await ApiService.post(_bulkEndpoint, {
+        'date': first.date.toIso8601String(),
+        'event_type': first.eventType,
+        'chicken_ids': chickenIds,
+        'symptoms': first.symptoms,
+        'treatment': first.treatment,
+        'notes': first.notes,
+      });
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final created =
+            data.map((json) => ChickenHealth.fromJson(json)).toList();
+        state = state.copyWith(
+          items: _sortLatest([...state.items, ...created]),
+        );
+        _refreshChickens();
+        return SaveResult.synced;
+      }
+      return SaveResult.failed;
+    } catch (_) {
+      final queue = await LocalStorageService.readList(_queueKey);
+      final baseId = SyncService.tempId();
+      final queuedItems = <ChickenHealth>[];
+      for (var i = 0; i < items.length; i++) {
+        final queued = _queuedJson(items[i], baseId - i);
+        queue.add(queued);
+        queuedItems.add(ChickenHealth.fromJson(queued));
+      }
+      await LocalStorageService.writeList(_queueKey, queue);
+      state = state.copyWith(
+        items: _sortLatest([...state.items, ...queuedItems]),
+      );
+      ref.invalidate(pendingCountProvider);
+      return SaveResult.queued;
+    }
+  }
+
+  Map<String, dynamic> _queuedJson(ChickenHealth h, int tempId) => {
+        ...h.toCacheJson(),
+        'id': tempId,
+        'user_id': 0,
+      };
 
   Future<bool> updateHealth(int id, ChickenHealth h) async {
     if (SyncService.isTempId(id)) {

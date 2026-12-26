@@ -16,6 +16,7 @@ from app.auth import get_current_active_user, require_editor
 from app.database import get_db
 from app.models import Chicken, ChickenHealthRecord, User
 from app.schemas import (
+    ChickenHealthBulkCreate,
     ChickenHealthCreate,
     ChickenHealthResponse,
     ChickenHealthUpdate,
@@ -145,6 +146,71 @@ def create_health_record(
     db.commit()
     db.refresh(record)
     return record
+
+
+@router.post("/bulk", response_model=List[ChickenHealthResponse])
+def create_health_records_bulk(
+    payload: ChickenHealthBulkCreate,
+    current_user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    """Catat satu event yang sama untuk beberapa ayam register sekaligus.
+
+    Satu catatan dibuat per ayam (duplikat id diabaikan, urutan dipertahankan)
+    agar status register & riwayat tiap ekor tetap akurat. Semua ayam
+    divalidasi lebih dulu — bila ada yang tidak ditemukan, tidak ada catatan
+    yang dibuat.
+    """
+    event_type = _validate_event_type(payload.event_type)
+    ids = list(dict.fromkeys(payload.chicken_ids or []))
+    if not ids:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Pilih minimal satu ayam",
+        )
+    if len(ids) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Maksimal 100 ayam sekaligus per catatan",
+        )
+    chickens = {
+        c.id: c for c in db.query(Chicken).filter(Chicken.id.in_(ids)).all()
+    }
+    if any(cid not in chickens for cid in ids):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ayam tidak ditemukan di register",
+        )
+
+    symptoms = _clean_text(payload.symptoms)
+    treatment = _clean_text(payload.treatment)
+    notes = _clean_text(payload.notes)
+    records: List[ChickenHealthRecord] = []
+    for cid in ids:
+        chicken = chickens[cid]
+        record = ChickenHealthRecord(
+            user_id=current_user.id,
+            chicken_id=chicken.id,
+            chicken_code=chicken.code,
+            chicken_name=(chicken.name or "").strip() or None,
+            date=payload.date,
+            event_type=event_type,
+            symptoms=symptoms,
+            treatment=treatment,
+            notes=notes,
+        )
+        db.add(record)
+        records.append(record)
+    db.flush()
+
+    if event_type in STATUS_EVENTS:
+        for cid in ids:
+            _apply_latest_status(db, cid)
+
+    db.commit()
+    for record in records:
+        db.refresh(record)
+    return records
 
 
 @router.get("/", response_model=List[ChickenHealthResponse])

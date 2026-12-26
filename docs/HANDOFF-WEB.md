@@ -66,7 +66,7 @@ sehingga data hari-H tidak muncul).
 | `/egg-productions/` | Produksi telur | `details[]` opsional `{chicken_id, eggs}`; jika diisi server **paksa** `total_eggs=good_eggs=sum(rincian)`. Response nested `details[]` (+`chicken_code/name`). Validasi: ayam harus terdaftar, 1 ayam 1× per catatan |
 | `/chickens/` | Register ayam | **Aset kandang bersama**: list/detail terlihat semua role; tulis = pegawai+admin; hapus = pemilik/admin. `code` unik global. Status: aktif/sakit/mati/terjual |
 | `/chickens/{id}/photo` | Upload foto (multipart `photo`, ≤5MB, jpg/png/webp) | Disajikan di `/uploads/<file>` (bukan di bawah `/api`!) |
-| `/chicken-health/` | Riwayat kesehatan ayam (2026-12-26) | Catatan per event `event_type`: `sakit`/`pengobatan`/`pulih`/`mati` (lain → 400). Opsional tertaut register `chicken_id` (tidak ada → 400 "Ayam tidak ditemukan di register") — snapshot `chicken_code`/`chicken_name` disimpan; tanpa ayam → `chicken_name` = label kandang bebas. Field: `date` (datetime), `symptoms`, `treatment`, `notes`. List urut **`date DESC, id DESC`** (data terakhir di atas), filter `chicken_id`, `event_type`, `start_date`, `end_date` (inklusif). **Sinkron status register**: event `sakit`→`sakit`, `pulih`→`aktif`, `mati`→`mati` hanya bila event itu yang terbaru untuk ayam tsb (`pengobatan` tidak mengubah); saat ubah/hapus event terbaru status dihitung ulang dari event tersisa, fallback `aktif` (kecuali `terjual`). Hapus ayam → `chicken_id` jadi `null`, snapshot tetap. Hak: lihat = semua role login (aset kandang bersama); tulis = `require_editor` (pegawai+admin, investor 403); hapus = pencatat atau admin (selain itu 403) |
+| `/chicken-health/` | Riwayat kesehatan ayam (2026-12-26) | Catatan per event `event_type`: `sakit`/`pengobatan`/`pulih`/`mati` (lain → 400). Opsional tertaut register `chicken_id` (tidak ada → 400 "Ayam tidak ditemukan di register") — snapshot `chicken_code`/`chicken_name` disimpan; tanpa ayam → `chicken_name` = label kandang bebas. Field: `date` (datetime), `symptoms`, `treatment`, `notes`. List urut **`date DESC, id DESC`** (data terakhir di atas), filter `chicken_id`, `event_type`, `start_date`, `end_date` (inklusif). **Sinkron status register**: event `sakit`→`sakit`, `pulih`→`aktif`, `mati`→`mati` hanya bila event itu yang terbaru untuk ayam tsb (`pengobatan` tidak mengubah); saat ubah/hapus event terbaru status dihitung ulang dari event tersisa, fallback `aktif` (kecuali `terjual`). Hapus ayam → `chicken_id` jadi `null`, snapshot tetap. Hak: lihat = semua role login (aset kandang bersama); tulis = `require_editor` (pegawai+admin, investor 403); hapus = pencatat atau admin (selain itu 403). **Beberapa ayam sekaligus**: `POST /chicken-health/bulk` body `{date, event_type, chicken_ids:[...], symptoms, treatment, notes}` → daftar catatan (satu per ayam, dedupe id, urutan dipertahankan, maks 100; semua ayam divalidasi lebih dulu → 400 "Ayam tidak ditemukan di register" tanpa membuat catatan apa pun; daftar kosong 400; hak sama dengan create); status tiap ayam disinkronkan |
 | `/chicken-managements/` | Agregat ayam | Biasa, per-user |
 | `/feedings/` | Pemberian pakan | Validasi **stok**: `quantity ≤ sisa` (400 jika over). `GET /feedings/stock` → `{jenis: sisa_kg}` **global**, boleh semua role login |
 | `/cost-records/` | Biaya | Kategori: pakan/obat/operasional/lainnya. Jika `pakan`: wajib `feed_type`, `quantity_kg`, `price_per_kg`; `amount` = qty×harga. Jika operasional: `subcategory` (Perbaikan/Perawatan/Pembuatan kandang, Pembelian ayam (DOC/pullet), Pembelian kandang & peralatan). Bukti belanja (2026-12-20): `evidence_path`; `POST /{id}/evidence` multipart field **`evidence`** (jpg/png/webp ≤5MB, `evidence_path = uploads/cost_<id>_<uuid>.<ext>`), `DELETE /{id}/evidence` hapus bukti saja (ganti bukti/hapus biaya ikut menghapus file lama). Hak: lihat sesuai `can_view_all_data`, tulis/unggah = `require_editor` |
@@ -405,3 +405,16 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   `python -m compileall`; web `npm run build` + cek teks chunk; `flutter analyze`
   tanpa error pada file baru. Bantuan/README/HANDOFF §2/§3 diperbarui. **Deploy
   perlu backend + web + APK baru.**
+- Kesehatan ayam: catat beberapa ayam sekaligus (2026-12-26): form "Catat event"
+  di web & Android kini memungkinkan **memilih lebih dari satu ayam register**
+  (checkbox di web, chips/checkbox list di Android); saat menyimpan, backend
+  `POST /api/chicken-health/bulk` membuat **satu catatan per ayam** dengan
+  tanggal & detail yang sama (dedupe `chicken_ids`, maks 100, semua ayam
+  divalidasi lebih dulu — 400 tanpa membuat catatan bila ada yang tidak ada)
+  lalu menyinkronkan status tiap ayam; opsi "Kandang / umum" tetap ada dengan
+  label bebas (mis. "3 ekor di kandang B"). Ubah/hapus tetap per catatan
+  (per ayam). Android offline: pembuatan banyak ayam diantrekan sebagai
+  beberapa entri `offline_chicken_health`. Diuji: smoke test sqlite bulk
+  (dedupe, validasi atomik, 400/403/422, status pulih/backfill/pengobatan,
+  hapus) + smoke lama; web `npm run build`; `flutter analyze`. **Deploy perlu
+  backend + web + APK baru.**

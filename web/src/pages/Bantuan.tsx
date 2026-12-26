@@ -49,6 +49,7 @@ const SECTIONS: Section[] = [
       'Register: ayam adalah ASET KANDANG BERSAMA — terlihat semua user. Kode unik global; status: aktif/sakit/mati/terjual.',
       'Foto: tombol Foto per kartu (JPG/PNG/WebP ≤5MB); mengganti foto lama otomatis.',
       '🩺 Kesehatan: catat event per kejadian — sakit, pengobatan, pulih, atau mati — untuk ayam tertentu di register atau label kandang/umum. Isi gejala, tindakan/obat, dan catatan.',
+      'Jika yang sakit/pulih/mati lebih dari satu ayam: saat mencatat baru, centang beberapa ayam di register sekaligus → satu catatan dibuat untuk tiap ayam (detail & tanggal sama) dan status masing-masing ayam ikut disesuaikan. Untuk kandang/umum, tulis jumlahnya di keterangan (mis. "3 ekor di kandang B").',
       'Riwayat Kesehatan disusun dari DATA TERAKHIR (event terbaru di atas) dan bisa difilter per ayam, jenis event, dan rentang tanggal — untuk evaluasi hari tanpa produksi telur.',
       'Event sakit/pulih/mati yang TERBARU untuk seekor ayam otomatis menyesuaikan status ayam di tab Register (sakit → aktif → mati); pengobatan tidak mengubah status. Menghapus/mengubah event terbaru menghitung ulang status dari event tersisa.',
       'Agregat harian: rekap jumlah total/sehat/sakit/mati/baru per tanggal (milik masing-masing user).',

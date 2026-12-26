@@ -392,6 +392,20 @@ class ChickenHealthCreate(ChickenHealthBase):
     pass
 
 
+class ChickenHealthBulkCreate(BaseModel):
+    """Satu event yang sama dicatat untuk beberapa ayam sekaligus.
+
+    Server membuat satu catatan per ayam (agar status register & riwayat per
+    ekor tetap akurat) dan mengembalikan daftar catatan yang dibuat.
+    """
+    date: datetime
+    event_type: str
+    chicken_ids: List[int]
+    symptoms: Optional[str] = None
+    treatment: Optional[str] = None
+    notes: Optional[str] = None
+
+
 class ChickenHealthUpdate(BaseModel):
     date: Optional[datetime] = None
     event_type: Optional[str] = None
