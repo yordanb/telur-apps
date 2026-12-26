@@ -25,6 +25,9 @@ class ChickenHealthScreen extends ConsumerStatefulWidget {
 
 class _ChickenHealthScreenState extends ConsumerState<ChickenHealthScreen> {
   String _filter = 'semua';
+  int _chickenFilter = 0; // 0 = semua ayam
+  DateTime? _startDate;
+  DateTime? _endDate;
 
   static const Map<String, Color> _eventColor = {
     'sakit': Colors.red,
@@ -40,15 +43,65 @@ class _ChickenHealthScreenState extends ConsumerState<ChickenHealthScreen> {
     'mati': Icons.bedtime,
   };
 
+  bool get _hasExtraFilter =>
+      _chickenFilter != 0 || _startDate != null || _endDate != null;
+
+  bool _inDateRange(ChickenHealth h) {
+    final d = h.date.toLocal();
+    final day = DateTime(d.year, d.month, d.day);
+    if (_startDate != null) {
+      final s = DateTime(_startDate!.year, _startDate!.month, _startDate!.day);
+      if (day.isBefore(s)) return false;
+    }
+    if (_endDate != null) {
+      final e = DateTime(_endDate!.year, _endDate!.month, _endDate!.day);
+      if (day.isAfter(e)) return false;
+    }
+    return true;
+  }
+
+  Future<void> _pickDate({required bool start}) async {
+    final now = DateTime.now();
+    final initial = (start ? _startDate : _endDate) ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year, now.month, now.day + 1),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (start) {
+        _startDate = picked;
+        if (_endDate != null && _endDate!.isBefore(picked)) _endDate = picked;
+      } else {
+        _endDate = picked;
+        if (_startDate != null && _startDate!.isAfter(picked)) {
+          _startDate = picked;
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(chickenHealthProvider);
+    final chickens = ref.watch(chickenProvider).chickens;
     final canEdit =
         ref.watch(authProvider.select((s) => s.user?.canEdit ?? true));
+    // Ayam terfilter bisa saja sudah dihapus dari register → kembali ke semua.
+    final activeChickenFilter = _chickenFilter != 0 &&
+            chickens.any((c) => c.id == _chickenFilter)
+        ? _chickenFilter
+        : 0;
 
-    final visible = state.items
-        .where((h) => _filter == 'semua' || h.eventType == _filter)
-        .toList();
+    final visible = state.items.where((h) {
+      if (_filter != 'semua' && h.eventType != _filter) return false;
+      if (activeChickenFilter != 0 && h.chickenId != activeChickenFilter) {
+        return false;
+      }
+      return _inDateRange(h);
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat Kesehatan Ayam')),
@@ -73,6 +126,66 @@ class _ChickenHealthScreenState extends ConsumerState<ChickenHealthScreen> {
                   ),
                   const SizedBox(width: 8),
                 ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: ResponsiveInsets.only(context, left: 16, top: 8, right: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    value: activeChickenFilter,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Ayam',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    ),
+                    items: [
+                      const DropdownMenuItem<int>(
+                        value: 0,
+                        child: Text('Semua ayam'),
+                      ),
+                      ...chickens.map((c) => DropdownMenuItem<int>(
+                            value: c.id,
+                            child: Text(c.displayName,
+                                overflow: TextOverflow.ellipsis),
+                          )),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _chickenFilter = value ?? 0),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _DateFilterButton(
+                  label: _startDate == null
+                      ? 'Dari'
+                      : DateFormat('dd/MM/yy').format(_startDate!),
+                  active: _startDate != null,
+                  onTap: () => _pickDate(start: true),
+                ),
+                const SizedBox(width: 4),
+                _DateFilterButton(
+                  label: _endDate == null
+                      ? 'Sampai'
+                      : DateFormat('dd/MM/yy').format(_endDate!),
+                  active: _endDate != null,
+                  onTap: () => _pickDate(start: false),
+                ),
+                if (_hasExtraFilter)
+                  IconButton(
+                    tooltip: 'Hapus filter ayam & tanggal',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.filter_alt_off, size: 20),
+                    onPressed: () => setState(() {
+                      _chickenFilter = 0;
+                      _startDate = null;
+                      _endDate = null;
+                    }),
+                  ),
               ],
             ),
           ),
@@ -130,16 +243,29 @@ class _ChickenHealthScreenState extends ConsumerState<ChickenHealthScreen> {
                 .bodySmall
                 ?.copyWith(color: Colors.grey[600]),
           ),
+          if (_hasExtraFilter) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Filter ayam/tanggal aktif — menampilkan ${items.length} dari '
+              '${state.items.length} catatan.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 40),
+            Padding(
+              padding: const EdgeInsets.only(top: 40),
               child: Column(
                 children: [
-                  Icon(Icons.health_and_safety_outlined,
+                  const Icon(Icons.health_and_safety_outlined,
                       size: 48, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Text('Belum ada catatan kesehatan'),
+                  const SizedBox(height: 16),
+                  Text(state.items.isEmpty
+                      ? 'Belum ada catatan kesehatan'
+                      : 'Tidak ada catatan yang cocok dengan filter'),
                 ],
               ),
             )
@@ -350,6 +476,34 @@ class _FilterChip extends StatelessWidget {
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
+    );
+  }
+}
+
+class _DateFilterButton extends StatelessWidget {
+  const _DateFilterButton({
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        minimumSize: const Size(0, 40),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: active ? primary : null,
+        side: BorderSide(color: active ? primary : Colors.grey.shade400),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 12)),
     );
   }
 }

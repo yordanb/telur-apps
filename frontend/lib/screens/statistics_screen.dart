@@ -3,14 +3,51 @@ import '../widgets/responsive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import '../models/chicken_health.dart';
 import '../providers/egg_production_provider.dart';
 import '../providers/chicken_management_provider.dart';
 import '../providers/cost_record_provider.dart';
 import '../providers/egg_sale_provider.dart';
+import '../providers/chicken_health_provider.dart';
 import '../services/sync_service.dart';
+import 'chicken_health_screen.dart';
 
 class StatisticsScreen extends ConsumerWidget {
   const StatisticsScreen({super.key});
+
+  static const Map<String, Color> _healthColors = {
+    'sakit': Colors.red,
+    'pengobatan': Colors.blue,
+    'pulih': Colors.green,
+    'mati': Colors.blueGrey,
+  };
+
+  static const Map<String, IconData> _healthIcons = {
+    'sakit': Icons.sick,
+    'pengobatan': Icons.medication,
+    'pulih': Icons.favorite,
+    'mati': Icons.bedtime,
+  };
+
+  /// Kunci tanggal lokal YYYY-MM-DD untuk mencocokkan hari produksi & event.
+  static String _dayKey(DateTime d) {
+    final l = d.toLocal();
+    return '${l.year.toString().padLeft(4, '0')}-'
+        '${l.month.toString().padLeft(2, '0')}-'
+        '${l.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Catatan kesehatan 7 hari terakhir (termasuk hari ini), terbaru di atas.
+  List<ChickenHealth> _healthLast7Days(WidgetRef ref) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = DateTime(today.year, today.month, today.day - 6);
+    final end = today.add(const Duration(days: 1));
+    return ref.watch(chickenHealthProvider).items.where((h) {
+      final d = h.date.toLocal();
+      return !d.isBefore(start) && d.isBefore(end);
+    }).toList();
+  }
 
   Future<void> _loadData(WidgetRef ref) async {
     await SyncService.syncAll();
@@ -19,6 +56,7 @@ class StatisticsScreen extends ConsumerWidget {
       ref.read(chickenManagementProvider.notifier).fetchManagements(),
       ref.read(costRecordProvider.notifier).fetchRecords(),
       ref.read(eggSaleProvider.notifier).fetchSales(),
+      ref.read(chickenHealthProvider.notifier).fetchHealths(),
     ]);
     ref.invalidate(pendingCountProvider);
   }
@@ -38,6 +76,8 @@ class StatisticsScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildEggProductionChart(context, ref),
+              const SizedBox(height: 24),
+              _buildHealthEventsCard(context, ref),
               const SizedBox(height: 24),
               _buildSalesChart(context, ref),
               const SizedBox(height: 24),
@@ -61,6 +101,14 @@ class StatisticsScreen extends ConsumerWidget {
       return _buildEmptyChart(context, 'Produksi Telur');
     }
 
+    // Hari dengan event sakit/mati (7 hari terakhir) ditandai titik merah.
+    final sickDayKeys = <String>{
+      for (final h in _healthLast7Days(ref))
+        if (h.eventType == 'sakit' || h.eventType == 'mati') _dayKey(h.date),
+    };
+    final hasSickMarker =
+        productions.any((p) => sickDayKeys.contains(_dayKey(p.date)));
+
     return Card(
       child: Padding(
         padding: ResponsiveInsets.all(context, 16),
@@ -75,7 +123,7 @@ class StatisticsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             SizedBox(
-              height: 200,
+              height: 210,
               child: BarChart(
                 BarChartData(
                   alignment: BarChartAlignment.spaceAround,
@@ -86,14 +134,32 @@ class StatisticsScreen extends ConsumerWidget {
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
+                        reservedSize: 34,
                         getTitlesWidget: (value, meta) {
                           final index = value.toInt();
                           if (index >= 0 && index < productions.length) {
+                            final date = productions[index].date;
+                            final isSick = sickDayKeys.contains(_dayKey(date));
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                DateFormat('dd/MM').format(productions[index].date),
-                                style: const TextStyle(fontSize: 10),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    DateFormat('dd/MM').format(date.toLocal()),
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                  if (isSick)
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 2),
+                                      width: 7,
+                                      height: 7,
+                                      decoration: const BoxDecoration(
+                                        color: Colors.red,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                ],
                               ),
                             );
                           }
@@ -136,8 +202,226 @@ class StatisticsScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            if (hasSickMarker) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Titik merah di tanggal = ada catatan ayam sakit/mati.',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: Colors.grey[700]),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+
+  /// Kesehatan ayam 7 hari terakhir: event sakit/pengobatan/pulih/mati
+  /// (terbaru di atas) + penanda bila terjadi pada hari tanpa catatan
+  /// produksi telur — untuk mengevaluasi hari tanpa produksi.
+  Widget _buildHealthEventsCard(BuildContext context, WidgetRef ref) {
+    final healthState = ref.watch(chickenHealthProvider);
+    final events = _healthLast7Days(ref);
+    final eggState = ref.watch(eggProductionProvider);
+    final canCheckProduction = eggState.error == null;
+    final productionDays =
+        eggState.productions.map((p) => _dayKey(p.date)).toSet();
+    final noProductionCount = canCheckProduction
+        ? events
+            .where((h) => !productionDays.contains(_dayKey(h.date)))
+            .length
+        : 0;
+    final shown = events.take(8).toList();
+
+    void openHealthScreen() {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const ChickenHealthScreen()),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: ResponsiveInsets.all(context, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Kesehatan Ayam (7 Hari Terakhir)',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: openHealthScreen,
+                  child: const Text('Kelola'),
+                ),
+              ],
+            ),
+            if (healthState.isLoading && healthState.items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else if (events.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.health_and_safety_outlined,
+                        color: Colors.grey[500]),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Belum ada catatan kesehatan dalam 7 hari terakhir.',
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              Text(
+                '${events.length} kejadian'
+                '${noProductionCount > 0 ? ' • $noProductionCount kejadian pada hari tanpa catatan produksi telur' : ''}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: noProductionCount > 0
+                          ? Colors.red[700]
+                          : Colors.grey[700],
+                      fontWeight: noProductionCount > 0
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                    ),
+              ),
+              const SizedBox(height: 10),
+              for (final h in shown)
+                _buildHealthRow(
+                  context,
+                  h,
+                  hasProduction:
+                      !canCheckProduction || productionDays.contains(_dayKey(h.date)),
+                ),
+              if (events.length > shown.length)
+                Align(
+                  alignment: Alignment.center,
+                  child: TextButton(
+                    onPressed: openHealthScreen,
+                    child: Text('Lihat semua (${events.length} kejadian)'),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHealthRow(BuildContext context, ChickenHealth h,
+      {required bool hasProduction}) {
+    final color = _healthColors[h.eventType] ?? Colors.grey;
+    final bodySmall = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              _healthIcons[h.eventType] ?? Icons.health_and_safety,
+              size: 18,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      ChickenHealth.eventLabel(h.eventType),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                    Text(
+                      h.chickenLabel,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      DateFormat('dd MMM HH:mm').format(h.date.toLocal()),
+                      style: bodySmall?.copyWith(color: Colors.grey[600]),
+                    ),
+                    if (!hasProduction)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'tanpa catatan produksi',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.amber[900],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (h.symptoms != null && h.symptoms!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Gejala: ${h.symptoms}', style: bodySmall),
+                  ),
+                if (h.treatment != null && h.treatment!.isNotEmpty)
+                  Text('Tindakan: ${h.treatment}', style: bodySmall),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

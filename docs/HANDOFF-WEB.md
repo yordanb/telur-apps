@@ -418,3 +418,15 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   (dedupe, validasi atomik, 400/403/422, status pulih/backfill/pengobatan,
   hapus) + smoke lama; web `npm run build`; `flutter analyze`. **Deploy perlu
   backend + web + APK baru.**
+- Kesehatan ayam di aplikasi Android — paritas fitur (2026-12-26): layar
+  `ChickenHealthScreen` kini punya **filter ayam register, rentang tanggal
+  (Dari–Sampai), dan event** (filter nonaktif otomatis bila ayamnya sudah
+  dihapus; ada info jumlah catatan terfilter + tombol reset). Layar
+  `StatisticsScreen` menampilkan kartu **"Kesehatan Ayam (7 Hari Terakhir)"**
+  (event terbaru di atas, tanda "tanpa catatan produksi" untuk event pada hari
+  tanpa produksi telur, tombol Kelola ke layar kesehatan) dan menandai **titik
+  merah** pada tanggal di grafik Produksi Telur bila ada event sakit/mati, plus
+  memuat data kesehatan saat refresh. File: `frontend/lib/screens/
+  chicken_health_screen.dart`, `frontend/lib/screens/statistics_screen.dart`.
+  Diuji `flutter analyze` (hanya warning lama `todayFeedKg` di
+  `dashboard_screen.dart` milik pengguna). **Deploy perlu APK baru.**

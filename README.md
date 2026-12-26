@@ -15,8 +15,9 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
   dari **data terakhir** (terbaru di atas), filter ayam/event/tanggal, gejala/tindakan/catatan.
   Event `sakit`/`pulih`/`mati` terbaru untuk seekor ayam otomatis menyesuaikan status ayam di
   Register (sakit/aktif/mati). Tersedia di web (Data Ayam → tab **🩺 Kesehatan**), Android
-  (Data → **Riwayat Kesehatan Ayam**, offline queue), dan penanda titik merah hari ayam
-  sakit/mati di grafik Tren harian Statistik
+  (Data → **Riwayat Kesehatan Ayam**, filter ayam/event/tanggal, offline queue), penanda
+  titik merah hari ayam sakit/mati di grafik Tren harian Statistik (web) maupun grafik
+  Produksi Telur, serta kartu **Kesehatan Ayam (7 Hari Terakhir)** di Statistik Android
 - **Produktivitas Ayam**: telur/ekor/hari, laying rate %, peringkat teratas/terbawah
 - **Pemberian Pakan (Feeding)**: catat pakan yang diberikan + **stok sisa per jenis pakan** (dibatasi stok, tidak bisa over)
 - **Biaya**: pakan (otomatis tercatat saat beli, lengkap dengan kg & harga/kg), obat-obatan,
@@ -53,8 +54,10 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
   kas; jika kas dihapus manual dari menu Kas, catatan modal tetap ada dengan penanda
   “kas terpisah”). Tersedia total, jumlah setoran, jumlah pemodal, dan **rekap per pemodal**
   dengan filter tanggal; tombol **🧾 Lihat bukti setor** membuka pop-up bukti transfer.
-- **Statistik**: grafik produksi, ayam, biaya, pendapatan; **Tren harian** menampilkan
+- **Statistik**: grafik produksi, ayam, biaya, pendapatan; **Tren harian** (web) menampilkan
   semua tanggal dalam rentang (hari tanpa catatan produksi = 0, terlihat di grafik & tooltip)
+  dan menandai hari dengan event ayam sakit/mati; Android menandai hal yang sama di grafik
+  Produksi Telur + kartu **Kesehatan Ayam (7 Hari Terakhir)**
 - **Bantuan** (web): panduan tiap menu + matriks hak akses; **log aktivitas** otomatis
   untuk semua aksi tulis (admin melihat di Manajemen → Log Aktivitas)
 - **3 Role**: admin (semua + kelola user), pegawai (input & lihat miliknya sendiri),
