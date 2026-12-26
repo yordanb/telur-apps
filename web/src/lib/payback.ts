@@ -376,3 +376,48 @@ export function buildPaybackPrediction(
     operationalSurplusAvg,
   };
 }
+
+// ===== Ringkasan tampilan (dipakai halaman Keuangan & Laporan PDF) =====
+
+export interface PaybackView {
+  /** true bila tren OLS dipakai (>= 3 bulan lengkap); false → rata-rata/laju bulan berjalan. */
+  useTrend: boolean;
+  /** Skenario utama (tren bila cukup data, selain itu rata-rata). */
+  main: PaybackScenario | null;
+  /** Pembanding konservatif (rata-rata) — hanya ada bila tren dipakai. */
+  alt: PaybackScenario | null;
+  monthlyExpense: number | null;
+  operational: number | null;
+  confLabel: string;
+  /** Teks dasar perhitungan, mis. "4 bulan lengkap (Agu 2026–Nov 2026)". */
+  basisLabel: string;
+}
+
+export function summarizePayback(p: PaybackPrediction): PaybackView {
+  const useTrend = p.monthsUsed >= 3 && !p.usedPartialMonth;
+  const main = useTrend ? p.trend ?? p.average : p.average ?? p.trend;
+  const alt = useTrend ? p.average : null;
+  const monthlyExpense = useTrend ? p.monthlyExpenseTrend : p.monthlyExpenseAvg;
+  const operational = useTrend ? p.operationalSurplusTrend : p.operationalSurplusAvg;
+  const confLabel = p.usedPartialMonth
+    ? 'data bulan berjalan'
+    : p.confidence === 'high'
+      ? `kepercayaan tinggi · ${p.monthsUsed} bln`
+      : p.confidence === 'medium'
+        ? `kepercayaan sedang · ${p.monthsUsed} bln`
+        : `kepercayaan rendah · ${p.monthsUsed} bln`;
+  const rangeLabel =
+    p.history.length > 0 ? `${p.history[0].label}–${p.history[p.history.length - 1].label}` : null;
+  const basisLabel = p.usedPartialMonth
+    ? `laju bulan berjalan (s.d. tgl ${p.elapsedDays})`
+    : `${p.monthsUsed} bulan lengkap${rangeLabel ? ` (${rangeLabel})` : ''}`;
+  return {
+    useTrend,
+    main,
+    alt,
+    monthlyExpense,
+    operational,
+    confLabel,
+    basisLabel,
+  };
+}

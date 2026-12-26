@@ -30,8 +30,10 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
   grafik arus kas mingguan & produksi telur harian, tabel ringkasan mingguan. Halaman 2:
   produksi & populasi ayam, pakan, penjualan telur, pemodalan per pemodal, jumlah aktivitas
   tercatat, catatan. Populasi ayam bersumber dari **register ayam** (aktif + sakit, posisi saat
-  dicetak), dengan rincian bulanan dari catatan populasi bila ada. Pilih bulan laporan (default
-  bulan lalu).
+  dicetak), dengan rincian bulanan dari catatan populasi bila ada. Halaman 2 juga memuat
+  **prediksi titik balik modal** (regresi linear OLS + simulasi kumulatif dari seluruh data:
+  gap modal, estimasi bulan/hari, pembanding rata-rata, proyeksi penjualan/pengeluaran/
+  operasional). Pilih bulan laporan (default bulan lalu).
 - **Transaksi Kas**: pemasukan lain (ayam afkir, setoran modal, lain-lain) & pengeluaran lain
 - **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor,
   catatan opsional, dan **bukti transfer (gambar)**. **Menu hanya tampil untuk admin &

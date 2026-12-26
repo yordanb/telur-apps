@@ -352,3 +352,18 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   backend. Uji logika via Node (skenario: tren naik, tren turun/tidak tercapai,
   bulan berjalan saja, sudah balik modal, tanpa modal). `npm run build` lulus.
   **Deploy web saja.**
+- Prediksi payback masuk Laporan PDF (2026-12-26): halaman 2 laporan bulanan
+  mendapat blok "Prediksi Titik Balik Modal (Payback)" (di bawah Pemodalan)
+  memakai `buildPaybackPrediction` + `summarizePayback` dari
+  `web/src/lib/payback.ts`. Data semua waktu ditarik sekali saat halaman dibuka
+  (`/egg-sales/`, `/cost-records/`, `/cash-transactions/`,
+  `/capital-injections/summary` + `/?limit=1000`), independen dari bulan laporan;
+  bila gagal memuat, blok menampilkan "Data prediksi belum tersedia". Isi: badge
+  kepercayaan, 3 tile (Gap saat ini; Perkiraan balik modal tren OLS/rata-rata
+  beserta bulan & hari + sekitar bulan-tahun; pembanding rata-rata atau proyeksi
+  penjualan), baris proyeksi penjualan/pengeluaran/operasional per bulan
+  (surplus vs defisit), dan catatan teknik + disclaimer; status khusus: belum
+  ada modal, belum ada penjualan, sudah balik modal (surplus). Catatan laporan
+  ditambah butir prediksi. Logika ringkas tampilan dipusatkan di
+  `summarizePayback` (dipakai juga halaman Keuangan). Tanpa perubahan backend.
+  Web: `npm run build` lulus. **Deploy web saja.**

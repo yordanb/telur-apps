@@ -125,7 +125,8 @@ const SECTIONS: Section[] = [
     points: [
       'Pilih bulan laporan (default bulan lalu), lalu klik "🖨️ Unduh PDF (A4)" → di dialog cetak pilih tujuan "Save as PDF"/"Simpan sebagai PDF" dengan kertas A4.',
       'Nama file default mengikuti judul halaman: Laporan-Bulanan-Endog-YYYY-MM.pdf.',
-      'Isi 2 halaman: (1) KPI, rincian pemasukan/pengeluaran, saldo bulan, grafik arus kas mingguan & produksi telur harian, tabel ringkasan mingguan; (2) produksi & populasi ayam, pakan, penjualan telur, pemodalan per pemodal, jumlah aktivitas tercatat, catatan.',
+      'Isi 2 halaman: (1) KPI, rincian pemasukan/pengeluaran, saldo bulan, grafik arus kas mingguan & produksi telur harian, tabel ringkasan mingguan; (2) produksi & populasi ayam, pakan, penjualan telur, pemodalan per pemodal, prediksi titik balik modal (payback), jumlah aktivitas tercatat, catatan.',
+      'Prediksi titik balik modal di halaman 2 memakai regresi linear (OLS) atas penjualan & pengeluaran bulanan + simulasi kumulatif terhadap seluruh data terkini (tidak terikat bulan laporan): gap modal, estimasi bulan/hari + perkiraan bulan-tahun, pembanding rata-rata, proyeksi penjualan/pengeluaran/operasional per bulan, dan label kepercayaan. Estimasi matematis — bukan jaminan.',
       'Rumus sama dengan Keuangan: pemasukan = penjualan telur + kas masuk; pengeluaran = semua Biaya + kas keluar; setoran modal sudah termasuk kas masuk (tidak dihitung dua kali).',
       'Populasi ayam diambil dari register ayam (status aktif + sakit) — posisi saat laporan dicetak; rincian bulanan (awal/akhir, baru, mati) dari catatan populasi bila ada.',
     ],

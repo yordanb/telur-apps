@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { fmtDate, fmtRp, toISODate } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { getOne, list } from '../lib/crud';
-import { buildPaybackPrediction } from '../lib/payback';
+import { buildPaybackPrediction, summarizePayback } from '../lib/payback';
 import type { PaybackInput } from '../lib/payback';
 import { ErrorBox, PageHead } from '../components/ui';
 
@@ -165,31 +165,14 @@ export default function Keuangan() {
 
   const predView = useMemo(() => {
     if (!prediction) return null;
-    const useTrend = prediction.monthsUsed >= 3 && !prediction.usedPartialMonth;
-    const main = useTrend
-      ? prediction.trend ?? prediction.average
-      : prediction.average ?? prediction.trend;
-    const alt = useTrend ? prediction.average : null;
-    const monthlyExpense = useTrend
-      ? prediction.monthlyExpenseTrend
-      : prediction.monthlyExpenseAvg;
-    const operational = useTrend
-      ? prediction.operationalSurplusTrend
-      : prediction.operationalSurplusAvg;
-    const confLabel = prediction.usedPartialMonth
-      ? 'data bulan berjalan'
-      : prediction.confidence === 'high'
-        ? `kepercayaan tinggi · ${prediction.monthsUsed} bln`
-        : prediction.confidence === 'medium'
-          ? `kepercayaan sedang · ${prediction.monthsUsed} bln`
-          : `kepercayaan rendah · ${prediction.monthsUsed} bln`;
+    const view = summarizePayback(prediction);
     const confCls =
       prediction.confidence === 'high'
         ? 'bg-green-100 text-green-800'
         : prediction.confidence === 'medium'
           ? 'bg-amber-100 text-amber-800'
           : 'bg-gray-200 text-gray-600';
-    return { useTrend, main, alt, monthlyExpense, operational, confLabel, confCls };
+    return { ...view, confCls };
   }, [prediction]);
 
   const incomeEgg = sales.reduce((a, s) => a + s.total_price, 0);

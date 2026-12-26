@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import { fmtDate, fmtNum, fmtRp, toISODate } from '../lib/api';
 import { getOne, list } from '../lib/crud';
+import { buildPaybackPrediction, summarizePayback } from '../lib/payback';
+import type { PaybackInput } from '../lib/payback';
 import { Btn, ErrorBox, Field, FilterBar, PageHead, inputCls } from '../components/ui';
 
 // ===== Tipe data (kontrak backend: docs/HANDOFF-WEB.md §2) =====
@@ -73,6 +75,12 @@ interface CapitalSummary {
   by_pemodal: { pemodal: string; total: number; count: number }[];
 }
 
+interface CapitalItem {
+  id: number;
+  date: string;
+  amount: number;
+}
+
 interface ReportData {
   productions: Production[];
   chickens: ChickenMgmt[];
@@ -106,6 +114,18 @@ const monthKeyOf = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
 
 const fmtQty = (n: number) =>
   new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(n);
+
+function fmtDurasi(months: number | null, days: number | null): string {
+  if (months == null) return '> 5 tahun';
+  const m =
+    months < 10
+      ? months.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+      : Math.round(months).toLocaleString('id-ID');
+  return `${m} bulan (± ${days ?? Math.round(months * 30)} hari)`;
+}
+
+const fmtBulanTahun = (d: Date | null) =>
+  d ? d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : '—';
 
 /** Nominal ringkas untuk label grafik (rb / jt). */
 function fmtShort(n: number): string {
@@ -478,6 +498,7 @@ export default function Laporan() {
     return monthKeyOf(d);
   });
   const [data, setData] = useState<ReportData | null>(null);
+  const [predInput, setPredInput] = useState<PaybackInput | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -558,6 +579,47 @@ export default function Laporan() {
   }, [month, allowed]);
 
   const r = useMemo(() => (data ? buildReport(month, data) : null), [data, month]);
+
+  // Data semua waktu untuk prediksi titik balik modal (tidak terikat bulan laporan;
+  // mengikuti data terkini saat laporan dicetak).
+  useEffect(() => {
+    if (!allowed) return;
+    let alive = true;
+    (async () => {
+      try {
+        const [allSales, allCosts, allCash, allCapSummary, capList] = await Promise.all([
+          list<Sale>('/egg-sales/?limit=1000'),
+          list<Cost>('/cost-records/?limit=1000'),
+          list<Cash>('/cash-transactions/?limit=1000'),
+          getOne<CapitalSummary>('/capital-injections/summary'),
+          list<CapitalItem>('/capital-injections/?limit=1000'),
+        ]);
+        if (alive) {
+          setPredInput({
+            sales: allSales,
+            costs: allCosts,
+            cash: allCash,
+            capitalTotal: allCapSummary.total,
+            capitalList: capList,
+          });
+        }
+      } catch {
+        if (alive) setPredInput(null);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [allowed]);
+
+  const prediction = useMemo(
+    () => (predInput ? buildPaybackPrediction(predInput) : null),
+    [predInput],
+  );
+  const predView = useMemo(
+    () => (prediction ? summarizePayback(prediction) : null),
+    [prediction],
+  );
 
   async function onPrint() {
     try {
@@ -1116,6 +1178,154 @@ export default function Laporan() {
                     )}
                   </div>
 
+                  <div className="rounded-lg border border-gray-200">
+                    <div className="flex items-center justify-between rounded-t-lg bg-gray-50 px-2.5 py-1.5">
+                      <h2 className="text-[11px] font-bold text-gray-800">
+                        Prediksi Titik Balik Modal (Payback)
+                      </h2>
+                      {predView && (
+                        <span className="rounded-full bg-gray-200 px-1.5 py-0.5 text-[8px] font-semibold text-gray-600">
+                          {predView.confLabel}
+                        </span>
+                      )}
+                    </div>
+                    {!prediction || !predView ? (
+                      <p className="px-2.5 py-2 text-[10px] text-gray-400">
+                        Data prediksi belum tersedia.
+                      </p>
+                    ) : prediction.status === 'no_capital' ? (
+                      <p className="px-2.5 py-2 text-[10.5px] text-gray-500">
+                        Belum ada setoran modal tercatat — prediksi titik balik modal belum bisa
+                        dihitung.
+                      </p>
+                    ) : prediction.status === 'no_sales' ? (
+                      <p className="px-2.5 py-2 text-[10.5px] text-gray-500">
+                        Belum ada data penjualan telur untuk memproyeksikan titik balik modal.
+                      </p>
+                    ) : prediction.status === 'already_paid' ? (
+                      <p className="px-2.5 py-2 text-[10.5px] text-gray-700">
+                        <b className="text-green-700">Modal sudah tertutup penjualan telur.</b>{' '}
+                        Total penjualan {fmtRp(prediction.salesTotal)} melampaui modal disetor{' '}
+                        {fmtRp(prediction.modalTotal)} sebesar {fmtRp(prediction.surplus)}.
+                      </p>
+                    ) : (
+                      <div className="p-2.5">
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5">
+                            <p className="text-[8.5px] font-semibold uppercase tracking-wide text-gray-500">
+                              Gap saat ini
+                            </p>
+                            <p className="text-[13px] font-bold leading-5 tabular-nums text-amber-700">
+                              {fmtRp(prediction.gap)}
+                            </p>
+                            <p className="text-[8.5px] leading-3 text-gray-500">
+                              Modal {fmtRp(prediction.modalTotal)} − penjualan{' '}
+                              {fmtRp(prediction.salesTotal)}
+                            </p>
+                          </div>
+                          <div className="rounded border border-gray-300 bg-gray-50 px-2 py-1.5">
+                            <p className="text-[8.5px] font-semibold uppercase tracking-wide text-gray-500">
+                              Perkiraan balik modal{' '}
+                              {predView.useTrend ? '(tren OLS)' : '(rata-rata)'}
+                            </p>
+                            {predView.main && predView.main.months != null ? (
+                              <>
+                                <p className="text-[13px] font-bold leading-5 tabular-nums text-gray-900">
+                                  {fmtDurasi(predView.main.months, predView.main.days)}
+                                </p>
+                                <p className="text-[8.5px] leading-3 text-gray-500">
+                                  sekitar {fmtBulanTahun(predView.main.date)}
+                                </p>
+                              </>
+                            ) : (
+                              <>
+                                <p className="text-[13px] font-bold leading-5 text-red-600">
+                                  &gt; 5 tahun
+                                </p>
+                                <p className="text-[8.5px] leading-3 text-gray-500">
+                                  proyeksi {fmtRp(predView.main?.monthlySales ?? 0)}/bln
+                                </p>
+                              </>
+                            )}
+                          </div>
+                          <div className="rounded border border-gray-200 bg-white px-2 py-1.5">
+                            <p className="text-[8.5px] font-semibold uppercase tracking-wide text-gray-500">
+                              {predView.alt
+                                ? `Pembanding: rata-rata ${prediction.monthsUsed} bln`
+                                : 'Proyeksi penjualan'}
+                            </p>
+                            {predView.alt ? (
+                              predView.alt.months != null ? (
+                                <>
+                                  <p className="text-[13px] font-bold leading-5 tabular-nums text-gray-900">
+                                    {fmtDurasi(predView.alt.months, predView.alt.days)}
+                                  </p>
+                                  <p className="text-[8.5px] leading-3 text-gray-500">
+                                    {fmtRp(predView.alt.monthlySales)}/bln
+                                  </p>
+                                </>
+                              ) : (
+                                <>
+                                  <p className="text-[13px] font-bold leading-5 text-red-600">
+                                    &gt; 5 tahun
+                                  </p>
+                                  <p className="text-[8.5px] leading-3 text-gray-500">
+                                    rata-rata {fmtRp(predView.alt.monthlySales)}/bln
+                                  </p>
+                                </>
+                              )
+                            ) : (
+                              <>
+                                <p className="text-[13px] font-bold leading-5 tabular-nums text-gray-900">
+                                  {fmtRp(predView.main?.monthlySales ?? 0)}/bln
+                                </p>
+                                <p className="text-[8.5px] leading-3 text-gray-500">
+                                  dasar {predView.basisLabel}
+                                </p>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[9.5px] text-gray-600">
+                          <span>
+                            Proyeksi penjualan:{' '}
+                            <b className="text-gray-900">
+                              {fmtRp(predView.main?.monthlySales ?? 0)}/bln
+                            </b>
+                          </span>
+                          <span>
+                            Pengeluaran:{' '}
+                            <b className="text-gray-900">
+                              {fmtRp(predView.monthlyExpense ?? 0)}/bln
+                            </b>
+                          </span>
+                          <span>
+                            Operasional:{' '}
+                            <b
+                              className={
+                                (predView.operational ?? 0) >= 0
+                                  ? 'text-green-700'
+                                  : 'text-red-600'
+                              }
+                            >
+                              {(predView.operational ?? 0) >= 0 ? '+' : '−'}
+                              {fmtRp(Math.abs(predView.operational ?? 0))}/bln
+                            </b>{' '}
+                            ({(predView.operational ?? 0) >= 0 ? 'surplus' : 'defisit, masih membakar modal'})
+                          </span>
+                        </div>
+
+                        <p className="mt-1 text-[8.5px] leading-3 text-gray-500">
+                          Teknik: regresi linear kuadrat terkecil (OLS) + simulasi kumulatif; dasar{' '}
+                          {predView.basisLabel}, memakai seluruh data s.d. laporan dicetak (tidak
+                          terikat bulan laporan). Balik modal = kumulatif penjualan telur ≥ modal
+                          disetor. Estimasi matematis, bukan jaminan.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   <div>
                     <h2 className="text-[11px] font-bold text-gray-800">
                       Aktivitas Tercatat Bulan Ini
@@ -1162,6 +1372,11 @@ export default function Laporan() {
                       <li>
                         Populasi ayam diambil dari <b>register ayam</b> (status aktif + sakit) — posisi
                         saat laporan dicetak; catatan populasi harian (bila ada) menjadi pelengkap.
+                      </li>
+                      <li>
+                        Prediksi titik balik modal memakai regresi linear (OLS) atas penjualan
+                        &amp; pengeluaran bulanan + simulasi kumulatif terhadap seluruh data
+                        terkini; bersifat estimasi matematis, bukan jaminan.
                       </li>
                       <li>
                         Laporan berisi data perusahaan (semua pengguna) dan hanya tersedia untuk
