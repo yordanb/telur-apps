@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
-import { fmtNum, fmtRp, toISODate } from '../lib/api';
+import { fmtDate, fmtNum, fmtRp, toISODate } from '../lib/api';
 import { getOne, list } from '../lib/crud';
 import { Btn, ErrorBox, Field, FilterBar, PageHead, inputCls } from '../components/ui';
 
@@ -24,6 +24,13 @@ interface ChickenMgmt {
   sick_chickens: number;
   dead_chickens: number;
   new_chickens: number;
+}
+
+/** Register ayam per ekor (aset kandang bersama, status: aktif|sakit|mati|terjual). */
+interface ChickenReg {
+  id: number;
+  code: string;
+  status: string;
 }
 
 interface Feeding {
@@ -70,6 +77,8 @@ interface ReportData {
   productions: Production[];
   chickens: ChickenMgmt[];
   prevChickens: ChickenMgmt[];
+  latestChickens: ChickenMgmt[];
+  chickenRegister: ChickenReg[];
   feedings: Feeding[];
   costs: Cost[];
   sales: Sale[];
@@ -166,24 +175,61 @@ function buildReport(month: string, d: ReportData) {
   const maxDailyRaw = Math.max(0, ...dailyGood);
   const maxDaily = Math.max(1, maxDailyRaw);
 
-  // Populasi ayam
+  // Populasi ayam:
+  // - Register ayam (`/chickens/`) = data per ekor yang dipakai sehari-hari;
+  //   populasi hidup = status aktif + sakit. Ini sumber utama.
+  // - `chicken-managements` = catatan agregat manual; dipakai untuk rincian
+  //   bulanan (awal/akhir, baru, mati) dan fallback bila register kosong.
+  const regAktif = d.chickenRegister.filter((c) => c.status === 'aktif').length;
+  const regSakit = d.chickenRegister.filter((c) => c.status === 'sakit').length;
+  const regMati = d.chickenRegister.filter((c) => c.status === 'mati').length;
+  const regTerjual = d.chickenRegister.filter((c) => c.status === 'terjual').length;
+  const regHidup = regAktif + regSakit;
+  const hasRegister = d.chickenRegister.length > 0;
+
   const chickSorted = [...d.chickens].sort(
     (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
   );
   const chickFirst = chickSorted[0];
   const chickLast = chickSorted[chickSorted.length - 1];
   const prevChick = d.prevChickens[0];
-  const popEnd = d.chickens.length ? chickLast.total_chickens : null;
+  const latestChick = d.latestChickens[0] ?? null;
+
+  // Catatan populasi agregat untuk bulan terpilih.
+  const monthPopEnd = d.chickens.length ? chickLast.total_chickens : null;
   const popStartApprox = d.chickens.length > 0 && !prevChick;
-  const popStart = d.chickens.length
+  const monthPopStart = d.chickens.length
     ? prevChick
       ? prevChick.total_chickens
       : chickFirst.total_chickens
     : null;
   const chickNew = sum(d.chickens.map((c) => c.new_chickens));
   const chickDead = sum(d.chickens.map((c) => c.dead_chickens));
-  const chickSick = chickLast ? chickLast.sick_chickens : null;
-  const chickHealthy = chickLast ? chickLast.healthy_chickens : null;
+  const monthChickSick = chickLast ? chickLast.sick_chickens : null;
+  const monthChickHealthy = chickLast ? chickLast.healthy_chickens : null;
+
+  // Sumber populasi untuk KPI: register → catatan bulan terpilih → catatan terakhir s.d. bulan itu.
+  let chickSource: 'register' | 'latest' | 'monthly' | null = null;
+  let popNow: number | null = null;
+  let popNowHealthy: number | null = null;
+  let popNowSick: number | null = null;
+  if (hasRegister) {
+    chickSource = 'register';
+    popNow = regHidup;
+    popNowHealthy = regAktif;
+    popNowSick = regSakit;
+  } else if (monthPopEnd != null) {
+    chickSource = 'monthly';
+    popNow = monthPopEnd;
+    popNowHealthy = monthChickHealthy;
+    popNowSick = monthChickSick;
+  } else if (latestChick) {
+    chickSource = 'latest';
+    popNow = latestChick.total_chickens;
+    popNowHealthy = latestChick.healthy_chickens;
+    popNowSick = latestChick.sick_chickens;
+  }
+  const latestChickLabel = latestChick ? fmtDate(latestChick.date) : null;
 
   // Pakan
   const feedCosts = d.costs.filter((c) => c.category === 'pakan');
@@ -263,13 +309,25 @@ function buildReport(month: string, d: ReportData) {
     dailyGood,
     maxDaily,
     maxDailyRaw,
-    popEnd,
-    popStart,
+    monthPopStart,
+    monthPopEnd,
     popStartApprox,
     chickNew,
     chickDead,
-    chickSick,
-    chickHealthy,
+    monthChickSick,
+    monthChickHealthy,
+    regAktif,
+    regSakit,
+    regMati,
+    regTerjual,
+    regHidup,
+    regTotal: d.chickenRegister.length,
+    hasRegister,
+    chickSource,
+    popNow,
+    popNowHealthy,
+    popNowSick,
+    latestChickLabel,
     feedBoughtKg,
     feedBoughtAmount,
     feedUsedKg,
@@ -448,21 +506,44 @@ export default function Laporan() {
 
     (async () => {
       try {
-        const [productions, chickens, prevChickens, feedings, costs, sales, cash, capital] =
-          await Promise.all([
-            list<Production>(`/egg-productions/${q}`),
-            list<ChickenMgmt>(`/chicken-managements/${q}`),
-            list<ChickenMgmt>(`/chicken-managements/?end_date=${prevEnd}&limit=1`),
-            list<Feeding>(`/feedings/${q}`),
-            list<Cost>(`/cost-records/${q}`),
-            list<Sale>(`/egg-sales/${q}`),
-            list<Cash>(`/cash-transactions/${q}`),
-            getOne<CapitalSummary>(
-              `/capital-injections/summary?start_date=${start}&end_date=${end}`,
-            ),
-          ]);
+        const [
+          productions,
+          chickens,
+          prevChickens,
+          latestChickens,
+          chickenRegister,
+          feedings,
+          costs,
+          sales,
+          cash,
+          capital,
+        ] = await Promise.all([
+          list<Production>(`/egg-productions/${q}`),
+          list<ChickenMgmt>(`/chicken-managements/${q}`),
+          list<ChickenMgmt>(`/chicken-managements/?end_date=${prevEnd}&limit=1`),
+          list<ChickenMgmt>(`/chicken-managements/?end_date=${end}&limit=1`),
+          list<ChickenReg>('/chickens/?limit=2000'),
+          list<Feeding>(`/feedings/${q}`),
+          list<Cost>(`/cost-records/${q}`),
+          list<Sale>(`/egg-sales/${q}`),
+          list<Cash>(`/cash-transactions/${q}`),
+          getOne<CapitalSummary>(
+            `/capital-injections/summary?start_date=${start}&end_date=${end}`,
+          ),
+        ]);
         if (alive) {
-          setData({ productions, chickens, prevChickens, feedings, costs, sales, cash, capital });
+          setData({
+            productions,
+            chickens,
+            prevChickens,
+            latestChickens,
+            chickenRegister,
+            feedings,
+            costs,
+            sales,
+            cash,
+            capital,
+          });
         }
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : 'Gagal memuat laporan');
@@ -565,11 +646,15 @@ export default function Laporan() {
                   />
                   <Kpi
                     label="Populasi ayam"
-                    value={r.popEnd == null ? '—' : `${fmtNum(r.popEnd)} ekor`}
+                    value={r.popNow == null ? '—' : `${fmtNum(r.popNow)} ekor`}
                     sub={
-                      r.popEnd == null
-                        ? 'Tidak ada catatan bulan ini'
-                        : `Sehat ${fmtNum(r.chickHealthy ?? 0)} · sakit ${fmtNum(r.chickSick ?? 0)}`
+                      r.chickSource === 'register'
+                        ? `Aktif ${fmtNum(r.regAktif)} · sakit ${fmtNum(r.regSakit)} (register ayam)`
+                        : r.chickSource === 'latest'
+                          ? `Catatan terakhir ${r.latestChickLabel ?? ''}`
+                          : r.chickSource === 'monthly'
+                            ? `Sehat ${fmtNum(r.popNowHealthy ?? 0)} · sakit ${fmtNum(r.popNowSick ?? 0)}`
+                            : 'Belum ada data ayam'
                     }
                   />
                   <Kpi
@@ -836,34 +921,79 @@ export default function Laporan() {
                       <h2 className="rounded-t-lg bg-gray-50 px-2.5 py-1.5 text-[11px] font-bold text-gray-800">
                         Populasi Ayam
                       </h2>
-                      {r.popEnd == null ? (
-                        <p className="px-2.5 py-2 text-[11px] text-gray-400">
-                          Tidak ada catatan populasi ayam pada bulan ini.
-                        </p>
-                      ) : (
+                      {r.chickSource === 'register' ? (
+                        <>
+                          <table className="w-full text-[11px] leading-4">
+                            <tbody>
+                              <Row label="Aktif" value={`${fmtNum(r.regAktif)} ekor`} />
+                              <Row label="Sakit" value={`${fmtNum(r.regSakit)} ekor`} />
+                              <Row
+                                label="Populasi hidup (aktif + sakit)"
+                                value={`${fmtNum(r.popNow ?? 0)} ekor`}
+                                strong
+                              />
+                              <Row label="Mati (tercatat)" value={`${fmtNum(r.regMati)} ekor`} />
+                              <Row label="Terjual (tercatat)" value={`${fmtNum(r.regTerjual)} ekor`} />
+                            </tbody>
+                          </table>
+                          <p className="border-t border-gray-100 px-2.5 py-1.5 text-[9px] leading-3 text-gray-500">
+                            Sumber: register ayam ({fmtNum(r.regTotal)} terdaftar), posisi saat
+                            laporan dicetak.
+                            {r.monthPopEnd != null && (
+                              <>
+                                {' '}Catatan bulan ini: awal {fmtNum(r.monthPopStart ?? 0)} → akhir{' '}
+                                {fmtNum(r.monthPopEnd)} ekor · baru +{fmtNum(r.chickNew)} · mati{' '}
+                                {fmtNum(r.chickDead)}.
+                              </>
+                            )}
+                          </p>
+                        </>
+                      ) : r.chickSource === 'latest' ? (
+                        <>
+                          <table className="w-full text-[11px] leading-4">
+                            <tbody>
+                              <Row
+                                label="Total ayam (catatan terakhir)"
+                                value={`${fmtNum(r.popNow ?? 0)} ekor`}
+                                strong
+                              />
+                              <Row label="Sehat" value={`${fmtNum(r.popNowHealthy ?? 0)} ekor`} />
+                              <Row label="Sakit" value={`${fmtNum(r.popNowSick ?? 0)} ekor`} />
+                            </tbody>
+                          </table>
+                          <p className="border-t border-gray-100 px-2.5 py-1.5 text-[9px] leading-3 text-gray-500">
+                            Sumber: catatan populasi terakhir ({r.latestChickLabel ?? '—'}); register
+                            ayam belum berisi data.
+                          </p>
+                        </>
+                      ) : r.monthPopEnd != null ? (
                         <table className="w-full text-[11px] leading-4">
                           <tbody>
                             <Row
                               label={r.popStartApprox ? 'Populasi awal bulan*' : 'Populasi awal bulan'}
-                              value={`${fmtNum(r.popStart ?? 0)} ekor`}
+                              value={`${fmtNum(r.monthPopStart ?? 0)} ekor`}
                             />
                             <Row label="Ayam baru" value={`+${fmtNum(r.chickNew)} ekor`} />
                             <Row label="Ayam mati" value={`${fmtNum(r.chickDead)} ekor`} />
                             <Row
                               label="Populasi akhir bulan"
-                              value={`${fmtNum(r.popEnd)} ekor`}
+                              value={`${fmtNum(r.monthPopEnd)} ekor`}
                               strong
                             />
                             <Row
                               label="Sehat / sakit (akhir bulan)"
-                              value={`${fmtNum(r.chickHealthy ?? 0)} / ${fmtNum(r.chickSick ?? 0)} ekor`}
+                              value={`${fmtNum(r.monthChickHealthy ?? 0)} / ${fmtNum(r.monthChickSick ?? 0)} ekor`}
                             />
                           </tbody>
                         </table>
+                      ) : (
+                        <p className="px-2.5 py-2 text-[11px] text-gray-400">
+                          Belum ada data populasi ayam (register ayam maupun catatan bulanan kosong).
+                        </p>
                       )}
                     </div>
                   </div>
-                  {r.popStartApprox && (
+                  {r.chickSource === 'monthly' && r.popStartApprox && (
                     <p className="-mt-1 text-[9px] leading-3 text-gray-500">
                       * Populasi awal diambil dari catatan populasi terakhir sebelum bulan ini; bila
                       belum ada, dari catatan pertama bulan ini.
@@ -1028,6 +1158,10 @@ export default function Laporan() {
                       <li>
                         Setoran modal sudah termasuk dalam kas masuk (“Setoran modal”) dan
                         ditampilkan terpisah agar tidak dihitung dua kali.
+                      </li>
+                      <li>
+                        Populasi ayam diambil dari <b>register ayam</b> (status aktif + sakit) — posisi
+                        saat laporan dicetak; catatan populasi harian (bila ada) menjadi pelengkap.
                       </li>
                       <li>
                         Laporan berisi data perusahaan (semua pengguna) dan hanya tersedia untuk

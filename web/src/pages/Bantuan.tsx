@@ -125,6 +125,7 @@ const SECTIONS: Section[] = [
       'Nama file default mengikuti judul halaman: Laporan-Bulanan-Endog-YYYY-MM.pdf.',
       'Isi 2 halaman: (1) KPI, rincian pemasukan/pengeluaran, saldo bulan, grafik arus kas mingguan & produksi telur harian, tabel ringkasan mingguan; (2) produksi & populasi ayam, pakan, penjualan telur, pemodalan per pemodal, jumlah aktivitas tercatat, catatan.',
       'Rumus sama dengan Keuangan: pemasukan = penjualan telur + kas masuk; pengeluaran = semua Biaya + kas keluar; setoran modal sudah termasuk kas masuk (tidak dihitung dua kali).',
+      'Populasi ayam diambil dari register ayam (status aktif + sakit) — posisi saat laporan dicetak; rincian bulanan (awal/akhir, baru, mati) dari catatan populasi bila ada.',
     ],
   },
   {

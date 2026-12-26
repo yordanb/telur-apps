@@ -297,3 +297,13 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   (`start_date`/`end_date`/`limit=1000`) + `/capital-injections/summary`;
   **tanpa perubahan backend**. Rumus sama dengan Keuangan. Web: `npm run build`
   lulus. **Deploy web saja.**
+  - Perbaikan (2026-12-26): KPI populasi ayam sebelumnya hanya membaca
+    `/chicken-managements/` (catatan agregat manual) sehingga tampil "—" bila
+    ayam dicatat lewat register per ekor. Kini populasi diambil dari register
+    ayam `GET /chickens/?limit=2000` (semua user login boleh melihat; hidup =
+    status `aktif` + `sakit`, posisi saat laporan dicetak). Fallback: catatan
+    populasi bulan terpilih (rincian awal/akhir, baru, mati, sehat/sakit) →
+    catatan terakhir s.d. akhir bulan (`/chicken-managements/?end_date=<akhir
+    bulan>&limit=1`). Halaman 2 menampilkan Aktif/Sakit/Populasi hidup/Mati/
+    Terjual dari register + ringkasan catatan bulanan bila ada. **Deploy web
+    saja.**
