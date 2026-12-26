@@ -367,3 +367,12 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   ditambah butir prediksi. Logika ringkas tampilan dipusatkan di
   `summarizePayback` (dipakai juga halaman Keuangan). Tanpa perubahan backend.
   Web: `npm run build` lulus. **Deploy web saja.**
+- Grafik "Tren harian" Statistik menampilkan tanggal kosong (2026-12-26): data
+  `/statistics/daily` hanya berisi tanggal yang punya catatan produksi; grafik
+  kini melengkapi seluruh tanggal dalam rentang `start`–`end` (helper `dateRange`
+  di `web/src/pages/Statistik.tsx`, kalender lokal) dengan nilai 0 untuk hari
+  tanpa catatan. Header grafik menampilkan jumlah hari kosong; tooltip menandai
+  "tidak ada catatan produksi" untuk hari kosong; XAxis menampilkan semua tick
+  bila rentang ≤ 12 hari. Tabel harian tetap menampilkan tanggal yang ada
+  catatannya saja (total tidak berubah). Tanpa perubahan backend. **Deploy web
+  saja.**

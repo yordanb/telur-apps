@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bar, CartesianGrid, ComposedChart, Legend, Line,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -7,6 +7,30 @@ import {
   MONTH_NAMES, fmtDate, fmtNum, fmtRp, getDailyStats, getMonthlyStats, toISODate,
 } from '../lib/api';
 import type { DailyStat, MonthlyStat } from '../lib/api';
+
+/** Daftar tanggal YYYY-MM-DD dari start s.d. end (inklusif, kalender lokal). */
+function dateRange(startISO: string, endISO: string): string[] {
+  const sp = startISO.split('-').map(Number);
+  const ep = endISO.split('-').map(Number);
+  if (sp.length !== 3 || ep.length !== 3) return [];
+  const [sy, sm, sd] = sp;
+  const [ey, em, ed] = ep;
+  if (![sy, sm, sd, ey, em, ed].every(Number.isFinite)) return [];
+  const d = new Date(sy, sm - 1, sd);
+  const endD = new Date(ey, em - 1, ed);
+  if (Number.isNaN(d.getTime()) || Number.isNaN(endD.getTime()) || d > endD) return [];
+  const out: string[] = [];
+  while (d <= endD && out.length < 4000) {
+    out.push(toISODate(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+
+const dayLabel = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'numeric' });
+
+const fullLabel = (iso: string) => fmtDate(`${iso}T00:00:00`);
 
 export default function Statistik() {
   const today = new Date();
@@ -41,12 +65,42 @@ export default function Statistik() {
 
   const t = (pick: (r: DailyStat) => number) => daily.reduce((a, r) => a + pick(r), 0);
 
-  const trendData = daily.map((r) => ({
-    t: new Date(r.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'numeric' }),
-    full: fmtDate(r.date),
-    telur: r.total_eggs,
-    pendapatan: r.sales_revenue,
-  }));
+  // Grafik tren harian: lengkapi tanggal dalam rentang yang tidak punya catatan
+  // produksi dengan 0, agar hari kosong tetap terlihat pada sumbu tanggal.
+  // (Tabel harian di bawah tetap hanya menampilkan tanggal yang ada catatannya.)
+  const trend = useMemo(() => {
+    const dates = dateRange(start, end);
+    if (dates.length === 0) {
+      return {
+        points: daily.map((r) => {
+          const iso = String(r.date).slice(0, 10);
+          return {
+            t: dayLabel(iso),
+            full: fullLabel(iso),
+            telur: r.total_eggs,
+            pendapatan: r.sales_revenue,
+            ada: true,
+          };
+        }),
+        missingDays: 0,
+        filled: false,
+      };
+    }
+    const byDate = new Map(daily.map((r) => [String(r.date).slice(0, 10), r]));
+    let missing = 0;
+    const points = dates.map((iso) => {
+      const r = byDate.get(iso);
+      if (!r) missing++;
+      return {
+        t: dayLabel(iso),
+        full: fullLabel(iso),
+        telur: r ? r.total_eggs : 0,
+        pendapatan: r ? r.sales_revenue : 0,
+        ada: Boolean(r),
+      };
+    });
+    return { points, missingDays: missing, filled: true };
+  }, [daily, start, end]);
 
   return (
     <div className="space-y-6">
@@ -80,15 +134,27 @@ export default function Statistik() {
       ) : (
         <>
           <div className="rounded-2xl bg-white p-5 shadow">
-            <h2 className="font-semibold text-gray-900">Tren harian</h2>
-            {trendData.length === 0 ? (
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-semibold text-gray-900">Tren harian</h2>
+              {trend.filled && (
+                <p className="text-xs text-gray-500">
+                  Semua tanggal dalam rentang ditampilkan; hari tanpa catatan produksi = 0
+                  {trend.missingDays > 0 ? ` (${trend.missingDays} hari kosong)` : ''}.
+                </p>
+              )}
+            </div>
+            {trend.points.length === 0 ? (
               <p className="mt-2 text-sm text-gray-500">Tidak ada data.</p>
             ) : (
               <div className="mt-4 h-60">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={trendData} margin={{ top: 4, right: 0, bottom: 0, left: -8 }}>
+                  <ComposedChart data={trend.points} margin={{ top: 4, right: 0, bottom: 0, left: -8 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="t" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+                    <XAxis
+                      dataKey="t"
+                      tick={{ fontSize: 11 }}
+                      interval={trend.points.length <= 12 ? 0 : 'preserveStartEnd'}
+                    />
                     <YAxis yAxisId="telur" orientation="left" tick={{ fontSize: 11 }} allowDecimals={false} />
                     <YAxis
                       yAxisId="rp"
@@ -97,7 +163,13 @@ export default function Statistik() {
                       tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}rb` : `${v}`)}
                     />
                     <Tooltip
-                      labelFormatter={(_, payload) => payload?.[0]?.payload?.full ?? ''}
+                      labelFormatter={(_, payload) => {
+                        const p = payload?.[0]?.payload as
+                          | { full?: string; ada?: boolean }
+                          | undefined;
+                        if (!p?.full) return '';
+                        return p.ada ? p.full : `${p.full} · tidak ada catatan produksi`;
+                      }}
                       formatter={(v, name) => [
                         name === 'Telur' ? `${fmtNum(Number(v))} butir` : fmtRp(Number(v)),
                         name,

@@ -25,6 +25,7 @@ const SECTIONS: Section[] = [
     desc: 'Tren harian & rekap bulanan + filter',
     points: [
       'Tabel harian (telur, baik, rusak, biaya pakan/lain, pendapatan) + total, dan tabel bulanan (termasuk kas masuk/keluar).',
+      'Grafik Tren harian menampilkan seluruh tanggal dalam rentang; hari tanpa catatan produksi tetap muncul dengan nilai 0 (tooltip memberi keterangan "tidak ada catatan produksi").',
       'Atur rentang tanggal dan tahun, lalu tekan Tampilkan.',
       'Data mengikuti hak lihat: pegawai hanya data miliknya, admin/investor semua data.',
     ],

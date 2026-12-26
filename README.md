@@ -44,7 +44,8 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
   kas; jika kas dihapus manual dari menu Kas, catatan modal tetap ada dengan penanda
   “kas terpisah”). Tersedia total, jumlah setoran, jumlah pemodal, dan **rekap per pemodal**
   dengan filter tanggal; tombol **🧾 Lihat bukti setor** membuka pop-up bukti transfer.
-- **Statistik**: grafik produksi, ayam, biaya, pendapatan
+- **Statistik**: grafik produksi, ayam, biaya, pendapatan; **Tren harian** menampilkan
+  semua tanggal dalam rentang (hari tanpa catatan produksi = 0, terlihat di grafik & tooltip)
 - **Bantuan** (web): panduan tiap menu + matriks hak akses; **log aktivitas** otomatis
   untuk semua aksi tulis (admin melihat di Manajemen → Log Aktivitas)
 - **3 Role**: admin (semua + kelola user), pegawai (input & lihat miliknya sendiri),
