@@ -333,3 +333,22 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   kas = `sisaModal + pemasukanUsaha` = saldo periode. Tetap khusus admin &
   investor, tanpa perubahan backend. Bantuan/README/HANDOFF diperbarui. **Deploy
   web saja.**
+- Prediksi Titik Balik Modal (2026-12-26): kartu baru "🔮 Prediksi Titik Balik
+  Modal (Payback)" di halaman Keuangan (khusus admin & investor), logika di file
+  baru `web/src/lib/payback.ts`. Teknik: agregasi bulanan (waktu lokal), lalu
+  1) proyeksi penjualan & pengeluaran dengan **regresi linear kuadrat terkecil
+  (OLS)** atas maks. 6 bulan lengkap terakhir; bila < 3 bulan dipakai rata-rata
+  datar (tren belum dipakai); 2) pembanding konservatif = rata-rata penjualan
+  bulanan; 3) simulasi kumulatif gap (modal disetor − penjualan kumulatif) hingga
+  tertutup, maks. 5 tahun; hasil bulan (pecahan) + hari (≈ bulan × 30) + tanggal
+  perkiraan. Bila belum ada bulan lengkap → estimasi laju harian bulan berjalan
+  (penjualan bulan ini ÷ tanggal × 30), ditandai "kepercayaan rendah". Kartu
+  menampilkan gap saat ini, estimasi tren & pembanding rata-rata, proyeksi
+  penjualan/pengeluaran/operasional per bulan (surplus vs bakar modal), tabel
+  bulan dasar prediksi (penjualan, pengeluaran, kas masuk non-modal, selisih),
+  dan disclaimer estimasi. Data semua waktu diambil terpisah dari filter periode
+  (`/egg-sales/`, `/cost-records/`, `/cash-transactions/`, `/capital-injections/`
+  + `/summary`, limit 1000); gagal memuat → kartu disembunyikan. Tanpa perubahan
+  backend. Uji logika via Node (skenario: tren naik, tren turun/tidak tercapai,
+  bulan berjalan saja, sudah balik modal, tanpa modal). `npm run build` lulus.
+  **Deploy web saja.**

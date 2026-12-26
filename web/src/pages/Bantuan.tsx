@@ -114,6 +114,7 @@ const SECTIONS: Section[] = [
       'Pilihan periode 7/30/90 hari atau Semua (periode panjang diagregat per bulan di grafik).',
       'Kartu Pemodalan (khusus admin & investor) menampilkan total modal disetor + rekap per pemodal (sudah termasuk di kas masuk, tidak dihitung dua kali).',
       'Kartu "Gap keuangan: modal vs penjualan telur" (khusus admin & investor): seluruh pengeluaran (Biaya + kas keluar) dianggap dibiayai dari modal, sedangkan penjualan telur dicatat penuh sebagai pemasukan murni. Menampilkan sisa modal (modal − pengeluaran), rasio penjualan telur terhadap modal (%), serta gap: kurang Rp X untuk balik modal atau surplus bila penjualan sudah melampaui modal.',
+      'Kartu "Prediksi Titik Balik Modal (Payback)" (khusus admin & investor): memproyeksikan kapan modal tertutup penjualan telur memakai regresi linear (OLS) atas penjualan/ pengeluaran bulanan (maks. 6 bulan lengkap terakhir) + simulasi kumulatif; ada pembanding rata-rata (konservatif), proyeksi penjualan/pengeluaran/operasional per bulan, dan tabel bulan-bulan dasar prediksi. Jika belum ada bulan lengkap, estimasi memakai laju harian bulan berjalan. Bersifat estimasi, bukan jaminan.',
       'Maksimal 1000 baris per sumber ditarik; cukup untuk skala saat ini.',
     ],
   },

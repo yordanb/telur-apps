@@ -20,8 +20,10 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode,
   rincian per kategori, kartu **Gap keuangan: modal vs penjualan telur** (khusus admin &
   investor: biaya dianggap bersumber dari modal, penjualan telur = pemasukan murni; tampil
-  sisa modal, rasio penjualan terhadap modal, dan gap balik modal), kartu Pemodalan
-  (khusus admin & investor), arus terakhir
+  sisa modal, rasio penjualan terhadap modal, dan gap balik modal), kartu **Prediksi Titik
+  Balik Modal (payback)** (khusus admin & investor: regresi linear OLS + simulasi kumulatif
+  atas histori penjualan/pengeluaran bulanan, pembanding rata-rata, proyeksi per bulan),
+  kartu Pemodalan (khusus admin & investor), arus terakhir
 - **Laporan Bulanan (PDF A4)**: menu **📄 Laporan** (khusus admin & investor) — ringkasan
   2 halaman A4 yang diekspor dari HTML lewat dialog cetak browser (*Save as PDF*, nama file
   `Laporan-Bulanan-Endog-YYYY-MM.pdf`). Halaman 1: KPI, rincian pemasukan/pengeluaran, saldo,
