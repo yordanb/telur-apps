@@ -19,6 +19,12 @@ Aplikasi pencatatan produksi telur ayam: **backend FastAPI** + **aplikasi Androi
 - **Cetak Struk Bluetooth**: struk 58mm ke printer thermal (atur di Pengaturan → Printer)
 - **Keuangan (neraca)**: pemasukan vs pengeluaran, saldo, grafik arus kas, filter periode,
   rincian per kategori, kartu Pemodalan (khusus admin & investor), arus terakhir
+- **Laporan Bulanan (PDF A4)**: menu **📄 Laporan** (khusus admin & investor) — ringkasan
+  2 halaman A4 yang diekspor dari HTML lewat dialog cetak browser (*Save as PDF*, nama file
+  `Laporan-Bulanan-Endog-YYYY-MM.pdf`). Halaman 1: KPI, rincian pemasukan/pengeluaran, saldo,
+  grafik arus kas mingguan & produksi telur harian, tabel ringkasan mingguan. Halaman 2:
+  produksi & populasi ayam, pakan, penjualan telur, pemodalan per pemodal, jumlah aktivitas
+  tercatat, catatan. Pilih bulan laporan (default bulan lalu).
 - **Transaksi Kas**: pemasukan lain (ayam afkir, setoran modal, lain-lain) & pengeluaran lain
 - **Pemodalan**: catatan modal — siapa pemodal, jumlah modal disetor, kapan disetor,
   catatan opsional, dan **bukti transfer (gambar)**. **Menu hanya tampil untuk admin &
@@ -88,7 +94,7 @@ Catatan:
 ├── web/                    # React + Vite + TS + Tailwind (TailAdmin)
 │   ├── src/pages/          # Login, Dashboard, Statistik, Produksi, Ayam,
 │   │                       # Pakan, Biaya, Penjualan, Kas, Keuangan, Pemodalan,
-│   │                       # Bantuan, Pengguna, Pengaturan
+│   │                       # Laporan, Bantuan, Pengguna, Pengaturan
 │   ├── Dockerfile          # multi-stage node → nginx
 │   ├── docker-compose.yml  # egg-web (8801), lifecycle terpisah
 │   └── nginx.conf          # SPA fallback
@@ -183,6 +189,7 @@ Login memakai `POST {VITE_API_URL}/auth/login` (form-urlencoded), JWT di
 | Input/edit/hapus data | ✅ | ✅ milik sendiri | ❌ read-only |
 | Lihat menu **Pemodalan** | ✅ | ❌ (disembunyikan) | ✅ |
 | Catat/ubah/hapus **Pemodalan** | ✅ | ❌ | ❌ |
+| Unduh **Laporan Bulanan (PDF)** | ✅ | ❌ (menu disembunyikan) | ✅ |
 | Manajemen user & log aktivitas | ✅ | ❌ | ❌ |
 | Ringkasan saldo kas perusahaan | ✅ | ✅ (read-only, tanpa rincian) | ✅ |
 

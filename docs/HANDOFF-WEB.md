@@ -280,3 +280,20 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
   `name` dengan `'masuk'` (huruf kecil), padahal `name` batang = `'Masuk'/'Keluar'`.
   Kini perbandingan case-insensitive → batang hijau "Masuk", merah "Keluar".
   **Deploy web saja.**
+- Laporan Bulanan PDF A4 dari HTML (2026-12-26): halaman web baru `/laporan`
+  (menu **📄 Laporan**, khusus admin & investor; pegawai melihat gate "Khusus
+  admin & investor" bila membuka URL langsung). 2 lembar A4 (`.report-sheet`,
+  `@page size A4; margin 0` di `web/src/index.css`; sidebar/header layout
+  `print:hidden`): Halaman 1 = KPI (produksi, rata-rata/hari, populasi,
+  penjualan, biaya, kas masuk lain, modal disetor, saldo), rincian
+  pemasukan/pengeluaran, strip saldo, grafik CSS arus kas mingguan (M1..M5,
+  hijau masuk/merah keluar) + produksi telur harian, tabel ringkasan mingguan;
+  Halaman 2 = produksi & populasi ayam (awal bulan dari catatan terakhir sebelum
+  bulan berjalan), pakan (pembelian dari Biaya pakan vs pemberian), penjualan
+  per satuan (butir/kg), pemodalan per pemodal, jumlah aktivitas tercatat, catatan.
+  Ekspor PDF = tombol "🖨️ Unduh PDF (A4)" → `window.print()` (dialog cetak
+  browser → Save as PDF; `document.title` = `Laporan-Bulanan-Endog-YYYY-MM`
+  sebagai nama file default). Data ditarik dari endpoint list yang ada
+  (`start_date`/`end_date`/`limit=1000`) + `/capital-injections/summary`;
+  **tanpa perubahan backend**. Rumus sama dengan Keuangan. Web: `npm run build`
+  lulus. **Deploy web saja.**

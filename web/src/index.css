@@ -35,3 +35,60 @@
 body {
   @apply bg-gray-50 text-gray-900 antialiased;
 }
+
+/* Laporan bulanan: lembar A4 (pratinjau di layar, ekspor PDF lewat dialog cetak). */
+.report-stack {
+  width: 210mm;
+  margin: 0 auto;
+}
+.report-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 11mm 12mm 9mm;
+  box-sizing: border-box;
+  background: #fff;
+  color: #111827;
+}
+.report-sheet + .report-sheet {
+  margin-top: 16px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .report-outer {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .report-stack {
+    width: auto;
+    margin: 0;
+  }
+  .report-sheet {
+    width: 210mm;
+    height: 296mm;
+    min-height: 0;
+    padding: 11mm 12mm 9mm;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+  }
+  .report-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

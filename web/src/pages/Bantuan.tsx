@@ -117,6 +117,17 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    icon: '📄', title: 'Laporan Bulanan (PDF)',
+    desc: 'Ringkasan transaksi & aktivitas bulanan — cetak A4 dari HTML',
+    roles: 'Menu khusus admin & investor (data perusahaan).',
+    points: [
+      'Pilih bulan laporan (default bulan lalu), lalu klik "🖨️ Unduh PDF (A4)" → di dialog cetak pilih tujuan "Save as PDF"/"Simpan sebagai PDF" dengan kertas A4.',
+      'Nama file default mengikuti judul halaman: Laporan-Bulanan-Endog-YYYY-MM.pdf.',
+      'Isi 2 halaman: (1) KPI, rincian pemasukan/pengeluaran, saldo bulan, grafik arus kas mingguan & produksi telur harian, tabel ringkasan mingguan; (2) produksi & populasi ayam, pakan, penjualan telur, pemodalan per pemodal, jumlah aktivitas tercatat, catatan.',
+      'Rumus sama dengan Keuangan: pemasukan = penjualan telur + kas masuk; pengeluaran = semua Biaya + kas keluar; setoran modal sudah termasuk kas masuk (tidak dihitung dua kali).',
+    ],
+  },
+  {
     icon: '🏆', title: 'Produktivitas Ayam',
     desc: 'Laying rate per ekor & peringkat',
     points: [

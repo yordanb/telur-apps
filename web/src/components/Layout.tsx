@@ -27,6 +27,7 @@ const NAV: NavItem[] = [
   // Pemodalan hanya untuk admin & investor (disembunyikan dari pegawai).
   { to: '/pemodalan', label: 'Pemodalan', icon: '🏦', roles: ['admin', 'investor'] },
   { to: '/keuangan', label: 'Keuangan', icon: '💳' },
+  { to: '/laporan', label: 'Laporan', icon: '📄', roles: ['admin', 'investor'] },
   { to: '/produktivitas', label: 'Produktivitas', icon: '🏆' },
   { to: '/pengguna', label: 'Pengguna', icon: '👥', adminOnly: true },
   { to: '/log', label: 'Log Aktivitas', icon: '📋', adminOnly: true },
@@ -59,10 +60,10 @@ export default function Layout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-100">
+    <div className="flex min-h-screen bg-gray-100 print:block print:min-h-0 print:bg-white">
       {/* Sidebar ala TailAdmin, aksen Endog; bisa mini (ikon saja) */}
       <aside
-        className={`hidden shrink-0 flex-col bg-gray-900 text-gray-200 transition-all md:flex ${
+        className={`hidden shrink-0 flex-col bg-gray-900 text-gray-200 transition-all md:flex print:hidden ${
           mini ? 'w-16' : 'w-60'
         }`}
       >
@@ -114,8 +115,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 border-b bg-white">
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        <header className="sticky top-0 z-10 border-b bg-white print:hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <span className="font-bold text-brand-700 md:hidden">🥚 Endog</span>
             {/* Nav mobile: horizontal scroll */}
@@ -147,7 +148,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 print:max-w-none print:p-0">{children}</main>
         <IdleGuard />
       </div>
     </div>
