@@ -307,3 +307,17 @@ Hak akses wajib meniru mobile: investor read-only, Manajemen User admin only.
     bulan>&limit=1`). Halaman 2 menampilkan Aktif/Sakit/Populasi hidup/Mati/
     Terjual dari register + ringkasan catatan bulanan bila ada. **Deploy web
     saja.**
+- Ringkasan "Sumber dana & sisa saldo" di halaman Keuangan (2026-12-26, khusus
+  admin & investor; pegawai tidak melihat kartu ini karena itu datanya sendiri
+  dan modal tidak terlihat olehnya): kartu di bawah "Saldo periode" memisah
+  saldo menjadi **dana operasional** (penjualan telur + kas masuk non-modal)
+  dan **dana modal** (setoran modal dari `/capital-injections/summary`), dengan
+  rumus: porsi modal di kas masuk = min(modal tercatat, kas masuk); pengeluaran
+  dibayar dulu dari dana operasional, kekurangannya menutup dari modal →
+  `opUsed = min(opIncome, expense)`, `opBalance = opIncome − opUsed`,
+  `capitalUsed = min(capitalIn, max(0, expense − opIncome))`,
+  `capitalBalance = capitalIn − capitalUsed`; total = saldo periode (identik
+  dengan `income − expense`). Ada bar komposisi % operasional vs modal dan
+  peringatan bila pengeluaran melebihi seluruh dana masuk (defisit). Tanpa
+  perubahan backend; data dari endpoint yang sudah dipanggil halaman Keuangan.
+  Bantuan & README diperbarui. Web: `npm run build` lulus. **Deploy web saja.**

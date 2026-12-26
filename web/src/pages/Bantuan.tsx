@@ -113,6 +113,7 @@ const SECTIONS: Section[] = [
       'Pemasukan = penjualan telur + kas masuk. Pengeluaran = SEMUA Biaya + kas keluar.',
       'Pilihan periode 7/30/90 hari atau Semua (periode panjang diagregat per bulan di grafik).',
       'Kartu Pemodalan (khusus admin & investor) menampilkan total modal disetor + rekap per pemodal (sudah termasuk di kas masuk, tidak dihitung dua kali).',
+      'Kartu "Sumber dana & sisa saldo" (khusus admin & investor) memisahkan saldo periode menjadi sisa dana operasional (penjualan telur + kas masuk non-modal − pengeluaran) dan sisa dana modal (setoran modal − bagian yang menutup kekurangan operasional), lengkap dengan komposisi persentase.',
       'Maksimal 1000 baris per sumber ditarik; cukup untuk skala saat ini.',
     ],
   },
